@@ -16,8 +16,18 @@ export default function PlayerRegistration() {
   const [busy, setBusy] = useState(false);
   const [prepping, setPrepping] = useState(false);
   const [status, setStatus] = useState(null);
+  const [dup, setDup] = useState(false);
   const fileRef = useRef(null);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const phoneRef = useRef(null);
+  const set = (k) => (e) => { if (k === "phone") setDup(false); setF({ ...f, [k]: e.target.value }); };
+
+  const showDuplicate = () => {
+    setDup(true);
+    setTimeout(() => {
+      phoneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      phoneRef.current?.focus();
+    }, 50);
+  };
 
   useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
 
@@ -56,6 +66,13 @@ export default function PlayerRegistration() {
     if (!supabase) return setStatus({ ok: false, text: "ಡೇಟಾಬೇಸ್ ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ." });
     setBusy(true);
 
+    // quick check BEFORE uploading the photo (saves mobile data); the database also enforces it
+    const check = await supabase.rpc("phone_taken", { p: cleanPhone(f.phone) });
+    if (check.data === true) {
+      setBusy(false);
+      return showDuplicate();
+    }
+
     const ext = photo.type === "image/png" ? "png" : "jpg";
     const path = `${crypto.randomUUID()}.${ext}`;
     const up = await supabase.storage.from(PHOTO_BUCKET).upload(path, photo, { contentType: photo.type });
@@ -76,6 +93,7 @@ export default function PlayerRegistration() {
     setBusy(false);
     if (error) {
       await supabase.storage.from(PHOTO_BUCKET).remove([path]);
+      if (error.code === "23505") return showDuplicate();
       console.error("player insert failed", error);
       return setStatus({ ok: false, text: "ನೋಂದಣಿ ವಿಫಲವಾಯಿತು. ದಯವಿಟ್ಟು ಮತ್ತೊಮ್ಮೆ ಪ್ರಯತ್ನಿಸಿ.", detail: error.message });
     }
@@ -106,7 +124,15 @@ export default function PlayerRegistration() {
 
           <div className="field">
             <label>ಆಟಗಾರರ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ *</label>
-            <input required type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[6-9][0-9]{9}" maxLength={10} enterKeyHint="next" value={f.phone} onChange={set("phone")} />
+            <input ref={phoneRef} className={dup ? "input-error" : ""} required type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[6-9][0-9]{9}" maxLength={10} enterKeyHint="next" value={f.phone} onChange={set("phone")} />
+          
+            {dup && (
+              <div className="dup-alert" role="alert">
+                <b>⚠️ ಈ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯಿಂದ ಈಗಾಗಲೇ ನೋಂದಣಿ ಮಾಡಲಾಗಿದೆ.</b>
+                <span>ನೀವು ಬೇರೆ ಆಟಗಾರರಿಗಾಗಿ ನೋಂದಣಿ ಮಾಡುತ್ತಿದ್ದರೆ, ಆ ಆಟಗಾರರ ಸ್ವಂತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನೀಡಿ ನೋಂದಣಿ ಮಾಡಿ.</span>
+                <span>ಸಂದೇಹವಿದ್ದರೆ ಸಂಘಟಕರನ್ನು ಸಂಪರ್ಕಿಸಿ: 9353896918 / 9611971405</span>
+              </div>
+            )}
           </div>
 
           <div className="field">

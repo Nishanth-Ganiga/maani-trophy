@@ -13,7 +13,7 @@ create table if not exists public.teams (
 create table if not exists public.players (
   id uuid primary key default gen_random_uuid(),
   full_name text not null,
-  phone text,
+  phone text unique,
   photo_url text not null,
   role text not null check (role in ('wicketkeeper','batsman','bowler','allrounder')),
   jersey_name text not null,
@@ -52,6 +52,12 @@ create policy "admin all players" on public.players for all to authenticated
   with check (exists (select 1 from public.admins a where a.user_id = auth.uid()));
 create policy "admin sees self" on public.admins for select to authenticated using (user_id = auth.uid());
 
+-- Quick duplicate check used by the registration form
+create or replace function public.phone_taken(p text) returns boolean
+  language sql security definer set search_path = public as $$ select exists (select 1 from public.players where phone = p) $$;
+revoke all on function public.phone_taken(text) from public;
+grant execute on function public.phone_taken(text) to anon, authenticated;
+
 -- Player photos: public bucket, max 2 MB, PNG/JPEG only
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('player-photos', 'player-photos', true, 2097152, array['image/png','image/jpeg'])
@@ -73,3 +79,10 @@ create policy "admin can delete player photo" on storage.objects for delete to a
 -- drop policy if exists "anyone can register team" on public.teams;
 -- revoke insert on public.teams from anon;
 -- grant select, insert, update, delete on public.teams to authenticated;
+
+-- ---- One registration per mobile number (run once; if the first line fails, delete the duplicate players in the admin panel first) ----
+-- alter table public.players add constraint players_phone_key unique (phone);
+-- create or replace function public.phone_taken(p text) returns boolean
+--   language sql security definer set search_path = public as $$ select exists (select 1 from public.players where phone = p) $$;
+-- revoke all on function public.phone_taken(text) from public;
+-- grant execute on function public.phone_taken(text) to anon, authenticated;

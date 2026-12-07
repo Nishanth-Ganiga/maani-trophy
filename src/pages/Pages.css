@@ -153,3 +153,10 @@ th { color: #FFD25A; }
 .slot-row input { flex: 1; min-width: 0; font-family: inherit; font-size: 1rem; padding: .6rem .8rem; border-radius: 10px; border: 2px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; outline: none; }
 .slot-row input:focus { border-color: #FFBC0D; }
 @media (max-width: 768px) { .slot-grid { grid-template-columns: 1fr; } }
+
+.input-error { border-color: #ff4d3d !important; box-shadow: 0 0 0 4px rgba(255,77,61,.35); }
+.dup-alert {
+  display: flex; flex-direction: column; gap: .45rem; margin-top: .6rem; padding: 1rem 1.1rem; line-height: 1.7;
+  background: rgba(218,41,28,.25); border: 2px solid #ff4d3d; border-left-width: 8px; border-radius: 14px; font-size: 1rem;
+}
+.dup-alert b { font-size: 1.1rem; color: #FFE9B0; }
