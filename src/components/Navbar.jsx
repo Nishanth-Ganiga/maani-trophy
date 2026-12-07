@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 
 const links = [
   { label: 'ಮುಖಪುಟ', href: '#/' },
-  { label: 'ತಂಡ ನೋಂದಣಿ', href: '#/team' },
   { label: 'ಆಟಗಾರ ನೋಂದಣಿ', href: '#/player' },
 ];
 

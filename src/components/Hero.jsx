@@ -90,8 +90,6 @@ const slides = [
     feesTitle: "📝 ನೋಂದಣಿ ಶುಲ್ಕ",
     fees: [
       "ಆಟಗಾರರ ನೋಂದಣಿ ಶುಲ್ಕ: ₹200",
-      "ಪ್ರತಿ ತಂಡದ ಪ್ರವೇಶ ಶುಲ್ಕ: ₹3,000",
-      "ತಂಡ ನೋಂದಣಿಗಾಗಿ ತಂಡದ ಮಾಲೀಕರು ಮುಂಗಡವಾಗಿ ₹1,000 ಪಾವತಿಸಬೇಕು.",
     ],
     awardsTitle: "🌟 ವೈಯಕ್ತಿಕ ಪ್ರಶಸ್ತಿಗಳು",
     awards: [
@@ -119,7 +117,7 @@ const slides = [
     rules: [
       "ಪ್ರತಿ ತಂಡದಲ್ಲಿ ಒಬ್ಬ ಐಕಾನ್ ಆಟಗಾರ ಕಡ್ಡಾಯ.",
       "ಜೆರ್ಸಿ ಕಡ್ಡಾಯವಾಗಿದ್ದು, ಸಮಿತಿಯ ವತಿಯಿಂದ ಒದಗಿಸಲಾಗುವುದು.",
-      "ತಂಡ ನೋಂದಣಿ ಮುಕ್ತಾಯವಾಗಿದೆ. ಆಟಗಾರರ ನೋಂದಣಿ 25 ಡಿಸೆಂಬರ್ 2026 ರಂದು ಕೊನೆಗೊಳ್ಳುತ್ತದೆ.",
+      "ಆಟಗಾರರ ನೋಂದಣಿ 25 ಡಿಸೆಂಬರ್ 2026 ರಂದು ಕೊನೆಗೊಳ್ಳುತ್ತದೆ.",
       "ಸಮಿತಿ ಹಾಗೂ ಅಂಪೈರ್‌ಗಳ ನಿರ್ಧಾರವೇ ಅಂತಿಮ.",
     ],
     cta: true,
@@ -267,13 +265,9 @@ const Hero = () => {
               )}
               {item.cta && (
                 <div className="hero-cta-row">
-                  <motion.a href="#/team" className="cta-primary"
+                  <motion.a href="#/player" className="cta-primary"
                     whileHover={{ scale: 1.05, y: -3 }} whileTap={{ scale: 0.95 }}>
-                    ತಂಡ ನೋಂದಣಿ ಮುಕ್ತಾಯ 🔒
-                  </motion.a>
-                  <motion.a href="#/player" className="cta-secondary"
-                    whileHover={{ scale: 1.05, y: -3 }} whileTap={{ scale: 0.95 }}>
-                    ಆಟಗಾರ ನೋಂದಣಿ
+                    ಆಟಗಾರ ನೋಂದಣಿ ಮಾಡಿ 🏏
                   </motion.a>
                 </div>
               )}

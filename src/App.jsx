@@ -1,12 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import Hero from "./components/Hero";
 
-const TeamRegistration = lazy(() => import("./pages/TeamRegistration"));
 const PlayerRegistration = lazy(() => import("./pages/PlayerRegistration"));
 const Admin = lazy(() => import("./pages/Admin"));
 
 const prefetch = () => {
-  import("./pages/TeamRegistration");
   import("./pages/PlayerRegistration");
 };
 
@@ -28,8 +26,7 @@ function App() {
   }, []);
 
   let page = <Hero />;
-  if (path === "/team") page = <TeamRegistration />;
-  else if (path === "/player") page = <PlayerRegistration />;
+  if (path === "/player" || path === "/team") page = <PlayerRegistration />; // old team links open player registration
   else if (path === "/admin") page = <Admin />;
 
   return (
