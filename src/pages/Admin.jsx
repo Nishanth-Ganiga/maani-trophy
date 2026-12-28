@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Navbar from "../components/Navbar";
 import { supabase } from "../lib/supabase";
-import { PHOTO_BUCKET } from "../lib/options";
+import { PHOTO_BUCKET, PHOTO_TYPES, MAX_PHOTO_BYTES } from "../lib/options";
 import { NotConfigured } from "./Shared";
 import "./Pages.css";
 
@@ -70,29 +70,57 @@ const SLOTS = Array.from({ length: 16 }, (_, i) => i + 1);
 function TeamSlots({ teams, reload }) {
   const slotted = teams.filter((t) => t.slot);
   const [names, setNames] = useState({});
+  const [files, setFiles] = useState({});     // slot -> newly chosen File
+  const [removeLogo, setRemoveLogo] = useState({}); // slot -> true
   const [busy, setBusy] = useState(0);
   const [msg, setMsg] = useState(null);
 
   useEffect(() => {
     const m = {};
     slotted.forEach((t) => { m[t.slot] = t.team_name; });
-    setNames(m);
+    setNames(m); setFiles({}); setRemoveLogo({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teams]);
+
+  const pick = (slot, file) => {
+    if (!file) return;
+    if (!PHOTO_TYPES.includes(file.type)) return setMsg({ ok: false, text: `Slot ${slot}: logo must be a PNG or JPEG image.` });
+    if (file.size > MAX_PHOTO_BYTES) return setMsg({ ok: false, text: `Slot ${slot}: logo must be 2 MB or smaller.` });
+    setMsg(null);
+    setFiles((f) => ({ ...f, [slot]: file }));
+    setRemoveLogo((r) => ({ ...r, [slot]: false }));
+  };
+  const dropFile = (url) => (url ? supabase.storage.from(PHOTO_BUCKET).remove([url.split("/").pop()]) : null);
 
   const saveOne = async (slot) => {
     const name = (names[slot] ?? "").trim();
     const existing = slotted.find((t) => t.slot === slot);
+    const file = files[slot];
     if (!name) {
       if (!existing) return null;
       const { error } = await supabase.from("teams").delete().eq("id", existing.id);
+      if (!error) await dropFile(existing.logo_url);
       return error;
     }
-    if (existing && existing.team_name === name) return null;
+    const patch = { team_name: name };
+    let uploaded = null;
+    if (file) {
+      const ext = file.type === "image/png" ? "png" : "jpg";
+      const key = `team-${slot}-${Date.now()}.${ext}`;
+      const up = await supabase.storage.from(PHOTO_BUCKET).upload(key, file, { contentType: file.type });
+      if (up.error) return up.error;
+      uploaded = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(key).data.publicUrl;
+      patch.logo_url = uploaded;
+    } else if (removeLogo[slot]) {
+      patch.logo_url = null;
+    }
+    if (existing && existing.team_name === name && !("logo_url" in patch)) return null;
     const { error } = existing
-      ? await supabase.from("teams").update({ team_name: name }).eq("id", existing.id)
-      : await supabase.from("teams").insert({ slot, team_name: name });
-    return error;
+      ? await supabase.from("teams").update(patch).eq("id", existing.id)
+      : await supabase.from("teams").insert({ slot, ...patch });
+    if (error) { if (uploaded) await dropFile(uploaded); return error; }
+    if (existing && "logo_url" in patch) await dropFile(existing.logo_url);
+    return null;
   };
 
   const run = async (slots) => {
@@ -114,20 +142,33 @@ function TeamSlots({ teams, reload }) {
   return (
     <div className="slots">
       <h3 className="slots-title">Tournament teams ({filled} / 16)</h3>
-      <p className="sub" style={{ marginBottom: ".8rem" }}>Type the team name for each slot and press Save. Leave a name empty and press Save to clear that slot.</p>
+      <p className="sub" style={{ marginBottom: ".8rem" }}>Add or change the team name and logo (PNG/JPEG, up to 2 MB) for each slot, then press Save. You can edit any slot again at any time. Leave the name empty and press Save to clear a slot.</p>
       {msg && <div className={"msg " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
       <div className="slot-grid">
-        {SLOTS.map((n) => (
-          <div className="slot-row" key={n}>
-            <span className="slot-no">{n}</span>
-            <input
-              value={names[n] ?? ""} placeholder={"Team " + n + " name"} maxLength={60}
-              onChange={(e) => setNames({ ...names, [n]: e.target.value })}
-              onKeyDown={(e) => e.key === "Enter" && run([n])}
-            />
-            <button className="btn small" disabled={busy !== 0} onClick={() => run([n])}>{busy === n ? "…" : "Save"}</button>
-          </div>
-        ))}
+        {SLOTS.map((n) => {
+          const t = slotted.find((x) => x.slot === n);
+          const preview = files[n] ? URL.createObjectURL(files[n]) : removeLogo[n] ? null : t?.logo_url;
+          return (
+            <div className="slot-row" key={n}>
+              <span className="slot-no">{n}</span>
+              <label className="slot-logo" title="Click to choose a logo">
+                {preview ? <img src={preview} alt="" /> : <span>+ Logo</span>}
+                <input type="file" accept="image/png,image/jpeg" hidden
+                  onChange={(e) => { pick(n, e.target.files[0]); e.target.value = ""; }} />
+              </label>
+              <input
+                value={names[n] ?? ""} placeholder={"Team " + n + " name"} maxLength={60}
+                onChange={(e) => setNames({ ...names, [n]: e.target.value })}
+                onKeyDown={(e) => e.key === "Enter" && run([n])}
+              />
+              {preview && (
+                <button className="btn small ghost" type="button" title="Remove logo"
+                  onClick={() => { setFiles((f) => ({ ...f, [n]: undefined })); setRemoveLogo((r) => ({ ...r, [n]: true })); }}>✕</button>
+              )}
+              <button className="btn small" disabled={busy !== 0} onClick={() => run([n])}>{busy === n ? "…" : "Save"}</button>
+            </div>
+          );
+        })}
       </div>
       <button className="btn small" style={{ marginTop: "1rem" }} disabled={busy !== 0} onClick={() => run(SLOTS)}>
         {busy === -1 ? "Saving…" : "Save all 16"}

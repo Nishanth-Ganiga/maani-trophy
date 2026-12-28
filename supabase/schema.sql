@@ -7,6 +7,7 @@ create table if not exists public.teams (
   owner_name text,
   phone text,
   place text,
+  logo_url text,
   created_at timestamptz not null default now()
 );
 
@@ -86,3 +87,6 @@ create policy "admin can delete player photo" on storage.objects for delete to a
 --   language sql security definer set search_path = public as $$ select exists (select 1 from public.players where phone = p) $$;
 -- revoke all on function public.phone_taken(text) from public;
 -- grant execute on function public.phone_taken(text) to anon, authenticated;
+
+-- Team logos (run once if the teams table already exists):
+-- alter table public.teams add column if not exists logo_url text;
