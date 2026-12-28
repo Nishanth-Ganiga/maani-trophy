@@ -90,3 +90,8 @@ create policy "admin can delete player photo" on storage.objects for delete to a
 
 -- Team logos (run once if the teams table already exists):
 -- alter table public.teams add column if not exists logo_url text;
+
+-- Icon player per team (typed by the admin; safe to run more than once):
+alter table public.teams add column if not exists icon_player text;
+alter table public.teams drop column if exists icon_player_id;
+alter table public.teams add column if not exists icon_photo_url text;
