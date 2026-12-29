@@ -92,3 +92,22 @@
   .au-stage > .au-player .au-bid b { font-size: 5rem; }
   .au-stage > .au-player .au-holder { margin-top: .6rem; font-size: 1.5rem; }
 }
+
+/* ---- matching warm theme (orange / gold) ---- */
+.au-page { background: radial-gradient(circle at 85% 0%, #C4510B 0%, rgba(196,81,11,0) 55%), radial-gradient(circle at 10% 30%, rgba(255,154,31,.22) 0%, rgba(255,154,31,0) 45%), linear-gradient(180deg, #3b1a09 0%, #1c1010 55%, #120d17 100%); }
+.au-banner, .au-card, .au-stage { background: rgba(26, 12, 5, .72); border-color: rgba(255,188,13,.45); }
+.au-teams { align-items: start; }
+.au-team { background: linear-gradient(135deg, rgba(255,188,13,.16), rgba(196,81,11,.16)); border: 1px solid rgba(255,188,13,.5); }
+.au-team[open] { background: linear-gradient(135deg, rgba(255,188,13,.22), rgba(196,81,11,.2)); }
+.au-team summary { padding: .15rem 0; }
+.au-logo { border: 2px solid #FFBC0D; padding: 2px; }
+.au-logo-empty { background: rgba(255,188,13,.2); border-color: rgba(255,188,13,.6); }
+.au-pts { background: #FFBC0D; border-radius: 12px; }
+.au-pts b, .au-pts small { color: #1a0c05; }
+.au-pts small { font-weight: 700; }
+.au-squad { border-top: 1px dashed rgba(255,188,13,.45); padding-top: .6rem; }
+.au-squad li { padding: .15rem 0; }
+.au-squad li.icon { background: rgba(255,188,13,.14); border-radius: 12px; padding: .3rem .5rem; }
+.au-squad .au-mini { border: 2px solid #FFBC0D; }
+.au-pool li, .au-rules span { background: rgba(255,188,13,.12); }
+.au-pool li.now { background: #FFBC0D; }
