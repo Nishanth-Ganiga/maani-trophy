@@ -231,7 +231,7 @@ export default function Auction() {
         ) : (
           <div className="au-banner">
             <h2>ಹರಾಜು ದಿನಾಂಕ: 3 ಜನವರಿ 2027 · ಬೆಳಿಗ್ಗೆ 9:30</h2>
-            <p className="au-sub">ಬೆಳಿಗ್ಗೆ 9:30 ನಿಗದಿತ ಸಮಯ. ಕೆಲವೊಮ್ಮೆ ಸ್ವಲ್ಪ ತಡವಾಗಿ ಆರಂಭವಾಗಬಹುದು.</p>
+            <p className="au-sub">ಬೆಳಿಗ್ಗೆ 9:30 ನಿಗದಿತ ಸಮಯ.</p>
             <Countdown />
           </div>
         ))}
