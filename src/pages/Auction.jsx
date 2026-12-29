@@ -85,6 +85,65 @@ export default function Auction() {
   const stats = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, teamStats(t, players)])), [teams, players]);
   const soldCount = players.filter((p) => p.auction_status === "sold").length;
 
+  // --- full screen "live only" view ---
+  const [full, setFull] = useState(false);
+  const fsRef = useRef(null);
+  useEffect(() => {
+    if (!full) return;
+    const el = fsRef.current;
+    const req = el?.requestFullscreen || el?.webkitRequestFullscreen;
+    if (req) { try { Promise.resolve(req.call(el)).catch(() => {}); } catch { /* falls back to the overlay */ } }
+    const onFs = () => { if (!document.fullscreenElement && !document.webkitFullscreenElement) setFull(false); };
+    const onKey = (e) => { if (e.key === "Escape") setFull(false); };
+    document.addEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("webkitfullscreenchange", onFs);
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+      const ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if ((document.fullscreenElement || document.webkitFullscreenElement) && ex) { try { Promise.resolve(ex.call(document)).catch(() => {}); } catch { /* ignore */ } }
+    };
+  }, [full]);
+  useEffect(() => { if (!live) setFull(false); }, [live]);
+
+  const renderStage = (big) => (
+    <>
+      <div className="au-round">{state.round === 1 ? "ಸುತ್ತು 1 · ಯಾದೃಚ್ಛಿಕ ಡ್ರಾ 🎲" : "ಸುತ್ತು 2 · ಮಾರಾಟವಾಗದ ಆಟಗಾರರು (ಪಟ್ಟಿಯ ಕ್ರಮದಲ್ಲಿ)"}</div>
+            {shuffling ? (
+              <PlayerCard p={shuffling} shuffling><div className="au-draw">🎲 ಡ್ರಾ ನಡೆಯುತ್ತಿದೆ…</div></PlayerCard>
+            ) : current ? (
+              <PlayerCard p={current}>
+                <div className="au-bid">
+                  <span>ಪ್ರಸ್ತುತ ಬಿಡ್</span>
+                  <b>{holder ? state.current_bid : "—"}</b>
+                  <small>ಮೂಲ ಬೆಲೆ 1</small>
+                </div>
+                <div className="au-holder">
+                  {holder ? (<><Logo t={holder} size={big ? 64 : 36} /> <span>{holder.team_name}</span></>) : <span>ಇನ್ನೂ ಯಾರೂ ಬಿಡ್ ಮಾಡಿಲ್ಲ</span>}
+                </div>
+              </PlayerCard>
+            ) : (
+              <div className="au-wait">
+                {last && (
+                  <div className="au-last">
+                    <small>ಕೊನೆಯ ಫಲಿತಾಂಶ</small>
+                    <PlayerCard p={last}>
+                      {last.auction_status === "sold" ? (
+                        <div className="au-sold"><span>✅ ಮಾರಾಟವಾಯಿತು</span><b><Logo t={teamById[last.sold_team_id]} size={26} /> {teamById[last.sold_team_id]?.team_name} · {last.sold_price} ಪಾಯಿಂಟ್ಸ್</b></div>
+                      ) : <div className="au-unsold">❌ ಮಾರಾಟವಾಗಿಲ್ಲ</div>}
+                    </PlayerCard>
+                  </div>
+                )}
+                <p className="au-sub">ಮುಂದಿನ ಆಟಗಾರನಿಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ…</p>
+              </div>
+            )}
+    </>
+  );
+
   return (
     <div className="page au-page">
       <Navbar />
@@ -117,35 +176,8 @@ export default function Auction() {
 
         {live && (
           <section className="au-stage">
-            <div className="au-round">{state.round === 1 ? "ಸುತ್ತು 1 · ಯಾದೃಚ್ಛಿಕ ಡ್ರಾ 🎲" : "ಸುತ್ತು 2 · ಮಾರಾಟವಾಗದ ಆಟಗಾರರು (ಪಟ್ಟಿಯ ಕ್ರಮದಲ್ಲಿ)"}</div>
-            {shuffling ? (
-              <PlayerCard p={shuffling} shuffling><div className="au-draw">🎲 ಡ್ರಾ ನಡೆಯುತ್ತಿದೆ…</div></PlayerCard>
-            ) : current ? (
-              <PlayerCard p={current}>
-                <div className="au-bid">
-                  <span>ಪ್ರಸ್ತುತ ಬಿಡ್</span>
-                  <b>{holder ? state.current_bid : "—"}</b>
-                  <small>ಮೂಲ ಬೆಲೆ 1</small>
-                </div>
-                <div className="au-holder">
-                  {holder ? (<><Logo t={holder} size={36} /> <span>{holder.team_name}</span></>) : <span>ಇನ್ನೂ ಯಾರೂ ಬಿಡ್ ಮಾಡಿಲ್ಲ</span>}
-                </div>
-              </PlayerCard>
-            ) : (
-              <div className="au-wait">
-                {last && (
-                  <div className="au-last">
-                    <small>ಕೊನೆಯ ಫಲಿತಾಂಶ</small>
-                    <PlayerCard p={last}>
-                      {last.auction_status === "sold" ? (
-                        <div className="au-sold"><span>✅ ಮಾರಾಟವಾಯಿತು</span><b><Logo t={teamById[last.sold_team_id]} size={26} /> {teamById[last.sold_team_id]?.team_name} · {last.sold_price} ಪಾಯಿಂಟ್ಸ್</b></div>
-                      ) : <div className="au-unsold">❌ ಮಾರಾಟವಾಗಿಲ್ಲ</div>}
-                    </PlayerCard>
-                  </div>
-                )}
-                <p className="au-sub">ಮುಂದಿನ ಆಟಗಾರನಿಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ…</p>
-              </div>
-            )}
+            <button className="au-fsbtn" onClick={() => setFull(true)} aria-label="ಪೂರ್ಣ ಪರದೆ">⛶ ಪೂರ್ಣ ಪರದೆಯಲ್ಲಿ ನೋಡಿ</button>
+            {renderStage(false)}
           </section>
         )}
 
@@ -241,6 +273,16 @@ export default function Auction() {
           </section>
         )}
       </div>
+      {full && live && (
+        <div className="au-full" ref={fsRef}>
+          <div className="au-full-top">
+            <b>ಲೈವ್ ಹರಾಜು <span className="au-live">● LIVE</span></b>
+            <span>ಮಾಣಿ ಟ್ರೋಫಿ 2027</span>
+            <button onClick={() => setFull(false)}>✕ ಮುಚ್ಚಿ</button>
+          </div>
+          <div className="au-full-body">{renderStage(true)}</div>
+        </div>
+      )}
     </div>
   );
 }

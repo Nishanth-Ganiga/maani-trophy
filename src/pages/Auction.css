@@ -111,3 +111,46 @@
 .au-squad .au-mini { border: 2px solid #FFBC0D; }
 .au-pool li, .au-rules span { background: rgba(255,188,13,.12); }
 .au-pool li.now { background: #FFBC0D; }
+
+/* ---- bigger live card + full screen "live only" view ---- */
+.au-stage { position: relative; }
+.au-fsbtn { align-self: flex-end; font-family: inherit; font-weight: 800; font-size: .9rem; cursor: pointer; color: #1a0c05; background: #FFBC0D; border: none; border-radius: 30px; padding: .5rem 1.1rem; box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+.au-fsbtn:hover { background: #fff; }
+.au-photo { width: min(380px, 80vw); }
+.au-bid b { font-size: 4.4rem; }
+
+.au-full { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; overflow: hidden; color: #fff;
+  font-family: 'Noto Sans Kannada', 'Poppins', sans-serif; padding: clamp(.6rem, 2vmin, 1.6rem);
+  background: radial-gradient(circle at 85% 0%, #C4510B 0%, rgba(196,81,11,0) 55%), radial-gradient(circle at 10% 90%, rgba(255,154,31,.25) 0%, rgba(255,154,31,0) 50%), linear-gradient(180deg, #3b1a09 0%, #1c1010 60%, #120d17 100%); }
+.au-full-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex: none; color: #FFD25A; font-size: clamp(1rem, 2.6vmin, 1.9rem); font-weight: 900; }
+.au-full-top > span { color: rgba(255,255,255,.85); font-weight: 700; }
+.au-full-top button { font-family: inherit; font-weight: 800; cursor: pointer; color: #fff; background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.5); border-radius: 30px; padding: .35rem 1rem; font-size: clamp(.85rem, 2vmin, 1.2rem); }
+.au-full-body { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5vmin; }
+.au-full .au-round { font-size: clamp(.85rem, 2.2vmin, 1.5rem); }
+.au-full .au-wait { width: 100%; }
+.au-full .au-player { display: grid; grid-template-columns: auto auto; column-gap: 5vw; align-content: center; justify-content: center; justify-items: start; text-align: left; width: 100%; }
+.au-full .au-photo { grid-column: 1; grid-row: 1 / span 6; height: 62vh; width: 49.6vh; border-width: .7vmin; }
+.au-full .au-player > :not(.au-photo) { grid-column: 2; }
+.au-full .au-pname { font-size: clamp(2.2rem, 8vmin, 7rem); text-align: left; line-height: 1.1; }
+.au-full .au-prole { font-size: clamp(1.1rem, 3.4vmin, 2.6rem); }
+.au-full .au-bid { margin-top: 2vmin; padding: 1vmin 5vmin; border-radius: 3vmin; }
+.au-full .au-bid span { font-size: clamp(1rem, 2.8vmin, 2rem); }
+.au-full .au-bid b { font-size: clamp(5rem, 22vmin, 18rem); }
+.au-full .au-bid small { font-size: clamp(.8rem, 2vmin, 1.4rem); }
+.au-full .au-holder { margin-top: 1.5vmin; font-size: clamp(1.4rem, 5vmin, 4rem); }
+.au-full .au-draw { font-size: clamp(1.4rem, 5vmin, 4rem); }
+.au-full .au-sold, .au-full .au-unsold { font-size: clamp(1.2rem, 4vmin, 3rem); align-items: flex-start; text-align: left; }
+.au-full .au-last small { font-size: clamp(.9rem, 2.2vmin, 1.5rem); text-align: center; }
+.au-full .au-last .au-photo { height: 48vh; width: 38.4vh; }
+.au-full .au-last .au-pname { font-size: clamp(1.8rem, 6vmin, 5rem); }
+.au-full .au-sub { text-align: center; font-size: clamp(1rem, 2.6vmin, 2rem); margin-top: 1vmin; }
+@media (orientation: portrait) {
+  .au-full .au-player { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .au-full .au-photo { grid-column: 1; grid-row: auto; height: 36vh; width: 28.8vh; }
+  .au-full .au-player > :not(.au-photo) { grid-column: 1; }
+  .au-full .au-pname { text-align: center; font-size: clamp(2rem, 9vw, 4rem); }
+  .au-full .au-bid b { font-size: clamp(4.5rem, 24vw, 10rem); }
+  .au-full .au-holder { font-size: clamp(1.3rem, 6vw, 2.6rem); }
+  .au-full .au-sold, .au-full .au-unsold { align-items: center; text-align: center; }
+  .au-full .au-last .au-photo { height: 30vh; width: 24vh; }
+}
