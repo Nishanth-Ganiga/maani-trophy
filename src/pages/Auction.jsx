@@ -47,6 +47,8 @@ export default function Auction() {
   const current = state?.current_player_id ? players.find((p) => p.id === state.current_player_id) : null;
   const holder = state?.current_team_id ? teamById[state.current_team_id] : null;
   const live = (state?.status || "not_started") === "live";
+  const onBreak = state?.status === "break";
+  const note = state?.note;
 
   const pool = useMemo(() => players.filter((p) => p.auction_status === "pending"), [players]);
   const unsoldR1 = useMemo(() => players.filter((p) => p.auction_status === "unsold"), [players]);
@@ -153,7 +155,7 @@ export default function Auction() {
       if ((document.fullscreenElement || document.webkitFullscreenElement) && ex) { try { Promise.resolve(ex.call(document)).catch(() => {}); } catch { /* ignore */ } }
     };
   }, [full]);
-  useEffect(() => { if (!live) setFull(false); }, [live]);
+  useEffect(() => { if (!live && !onBreak) setFull(false); }, [live, onBreak]);
 
   const renderStage = (big) => (
     <>
@@ -214,7 +216,17 @@ export default function Auction() {
           <span>💰 ಮೂಲ ಬೆಲೆ <b>1</b> · ಪ್ರತಿ ಬಿಡ್ <b>+1</b></span>
         </div>
 
-        {loaded && !live && (state?.status === "ended" ? (
+        {note && !onBreak && <div className="au-announce">📢 {note}</div>}
+
+        {onBreak && (
+          <div className="au-banner au-break">
+            <h2>☕ ವಿರಾಮ</h2>
+            <p className="au-sub">{note || "ಹರಾಜು ಶೀಘ್ರದಲ್ಲೇ ಮುಂದುವರಿಯುತ್ತದೆ."}</p>
+            <button className="au-fsbtn" style={{ marginTop: ".8rem" }} onClick={() => setFull(true)}>⛶ ಪೂರ್ಣ ಪರದೆಯಲ್ಲಿ ನೋಡಿ</button>
+          </div>
+        )}
+
+        {loaded && !live && !onBreak && (state?.status === "ended" ? (
           <div className="au-banner">🏆 ಹರಾಜು ಮುಕ್ತಾಯವಾಗಿದೆ! ಕೆಳಗೆ ತಂಡಗಳ ಅಂತಿಮ ಆಟಗಾರರ ಪಟ್ಟಿ ನೋಡಿ.</div>
         ) : (
           <div className="au-banner">
@@ -258,6 +270,7 @@ export default function Auction() {
                     <div className="au-tinfo">
                       <b>{t.team_name}</b>
                       <small>{st.count}/{SQUAD} ಆಟಗಾರರು</small>
+                      <small className="au-max">{st.need <= 0 ? "ತಂಡ ಪೂರ್ಣ ✅" : `ಗರಿಷ್ಠ ಬಿಡ್: ${st.maxBid}`}</small>
                     </div>
                     <div className="au-pts"><b>{st.left}</b><small>ಪಾಯಿಂಟ್ಸ್</small></div>
                   </summary>
@@ -326,7 +339,7 @@ export default function Auction() {
           </section>
         )}
       </div>
-      {full && live && (
+      {full && (live || onBreak) && (
         <div className="au-full" ref={fsRef}>
           <div className="au-full-top">
             <b>ಲೈವ್ ಹರಾಜು <span className="au-live">● LIVE</span></b>
@@ -336,7 +349,12 @@ export default function Auction() {
               <button onClick={() => setFull(false)}>✕ ಮುಚ್ಚಿ</button>
             </div>
           </div>
-          <div className="au-full-body">{renderStage(true)}</div>
+          {note && !onBreak && <div className="au-full-note">📢 {note}</div>}
+          <div className="au-full-body">
+            {live ? renderStage(true) : (
+              <div className="au-fullbreak"><b>☕ ವಿರಾಮ</b><p>{note || "ಹರಾಜು ಶೀಘ್ರದಲ್ಲೇ ಮುಂದುವರಿಯುತ್ತದೆ."}</p></div>
+            )}
+          </div>
         </div>
       )}
     </div>

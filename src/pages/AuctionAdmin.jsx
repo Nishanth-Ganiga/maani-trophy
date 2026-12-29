@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "../lib/supabase";
 import { useAuction, teamStats, nextBid, photoOf, SQUAD, POINTS } from "../lib/auction";
@@ -15,6 +15,46 @@ export default function AuctionAdmin() {
 
   const teamById = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t])), [teams]);
   const stats = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, teamStats(t, players)])), [teams, players]);
+  const [breakMsg, setBreakMsg] = useState("ವಿರಾಮ — ಶೀಘ್ರದಲ್ಲೇ ಮುಂದುವರಿಯುತ್ತದೆ");
+  const [announce, setAnnounce] = useState("");
+  const [jumpTeam, setJumpTeam] = useState("");
+  const [jumpPrice, setJumpPrice] = useState("");
+  const [typed, setTyped] = useState("");
+  const actions = useRef({});
+
+  // keyboard shortcuts: D = draw, S = sold, U = unsold, C = clear bids, number keys = team slot bids
+  useEffect(() => {
+    let buf = "", timer = null;
+    const reset = () => { buf = ""; setTyped(""); clearTimeout(timer); };
+    const fire = (n) => { reset(); actions.current.bidSlot?.(n); };
+    const digit = (d) => {
+      if (buf === "1") {
+        const n = 10 + d;
+        if (n <= 16) return fire(n);
+        fire(1);
+      }
+      if (d === 0) return;
+      if (d >= 2) return fire(d);
+      buf = "1"; setTyped("1");
+      clearTimeout(timer);
+      timer = setTimeout(() => fire(1), 700);
+    };
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "select" || tag === "textarea" || e.target.isContentEditable) return;
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); return digit(Number(e.key)); }
+      if (e.key === "Enter" && buf) { e.preventDefault(); return fire(Number(buf)); }
+      const k = e.key.toLowerCase();
+      const a = actions.current;
+      if (k === "d") a.draw?.();
+      else if (k === "s") a.sold?.();
+      else if (k === "u") a.unsold?.();
+      else if (k === "c") a.clear?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); clearTimeout(timer); };
+  }, []);
 
   if (!loaded) return <p className="sub">Loading auction…</p>;
   if (error || !state) {
@@ -56,13 +96,30 @@ export default function AuctionAdmin() {
   const roundOver = state.round === 1 ? pending === 0 : unsold === 0;
   const st = state.status;
 
+  // what the keyboard shortcuts do right now (read by the key listener above)
+  actions.current = {
+    draw: () => { if (st === "live" && !current && !roundOver && !busy) call("auction_draw", {}); },
+    sold: () => { if (current && holder && !busy) call("auction_sold", {}, "Sold!"); },
+    unsold: () => { if (current && !holder && !busy) call("auction_unsold", {}, "Marked unsold."); },
+    clear: () => { if (current && holder && !busy) call("auction_clear_bid", {}); },
+    bidSlot: (n) => {
+      const t = teams.find((x) => x.slot === n);
+      if (!current || st !== "live" || !t || busy) return;
+      const s = stats[t.id];
+      if (s.need <= 0 || nextBid(state) > s.maxBid || state.current_team_id === t.id) {
+        return setMsg({ ok: false, text: `Team ${n} (${t.team_name}) cannot bid now.` });
+      }
+      call("auction_bid", { team: t.id });
+    },
+  };
+
   return (
     <div className="aa">
       <h3 className="slots-title">Live Auction control</h3>
       {msg && <div className={"msg " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
 
       <div className="aa-bar">
-        <span className={"aa-pill " + st}>{st === "live" ? "● LIVE" : st === "ended" ? "ENDED" : "NOT STARTED"}</span>
+        <span className={"aa-pill " + st}>{st === "live" ? "● LIVE" : st === "break" ? "☕ BREAK" : st === "ended" ? "ENDED" : "NOT STARTED"}</span>
         <span className="aa-pill">Round {state.round}</span>
         <span>Waiting: <b>{pending}</b></span>
         <span>Unsold (for round 2): <b>{unsold}</b></span>
@@ -71,15 +128,28 @@ export default function AuctionAdmin() {
         <span>Absent: <b>{absent}</b></span>
       </div>
       <div className="aa-bar">
-        {st !== "live" && <button className="btn small" disabled={busy} onClick={() => call("auction_set_status", { new_status: "live" }, "Auction is LIVE for the public.")}>▶ Start / resume auction</button>}
-        {st === "live" && <button className="btn small ghost" disabled={busy} onClick={() => call("auction_set_status", { new_status: "not_started" }, "Public page now shows 'not started'.")}>⏸ Pause (hide live view)</button>}
+        {(st === "not_started" || st === "ended") && <button className="btn small" disabled={busy} onClick={() => call("auction_set_status", { new_status: "live" }, "Auction is LIVE for the public.")}>▶ Start / resume auction</button>}
+        {st === "break" && <button className="btn small" disabled={busy} onClick={async () => { await call("auction_set_status", { new_status: "live" }, "Auction resumed."); await call("auction_set_note", { msg: "" }); }}>▶ End break - resume auction</button>}
+        {st === "live" && (
+          <>
+            <input className="aa-text" value={breakMsg} onChange={(e) => setBreakMsg(e.target.value)} placeholder="Break message shown to everyone" />
+            <button className="btn small ghost" disabled={busy} onClick={async () => { await call("auction_set_note", { msg: breakMsg }); await call("auction_set_status", { new_status: "break" }, "Break started - the public page shows your message."); }}>☕ Start break</button>
+          </>
+        )}
         {st === "live" && state.round === 1 && roundOver && !current && <button className="btn small" disabled={busy} onClick={() => call("auction_start_round2", {}, "Round 2 started.")}>➡ Start round 2 (unsold players)</button>}
         {st === "live" && !current && roundOver && state.round === 2 && <button className="btn small" disabled={busy} onClick={() => call("auction_set_status", { new_status: "ended" }, "Auction ended.")}>🏁 End auction</button>}
         <button className="btn small ghost" disabled={busy} onClick={() => call("auction_undo_last", {}, "Last decision undone - the player is current again.")}>↶ Undo last Sold/Unsold</button>
         <button className="btn small ghost" onClick={results}>Download results CSV</button>
       </div>
+      <div className="aa-bar">
+        <input className="aa-text" value={announce} onChange={(e) => setAnnounce(e.target.value)} placeholder="Announcement for everyone (e.g. Lunch at 1:30 PM)" />
+        <button className="btn small" disabled={busy || !announce.trim()} onClick={() => call("auction_set_note", { msg: announce }, "Announcement is on the public page.")}>📢 Post</button>
+        <button className="btn small ghost" disabled={busy || !state.note} onClick={() => call("auction_set_note", { msg: "" }, "Message cleared.")}>Clear message</button>
+        {state.note && <span className="sub" style={{ margin: 0 }}>Showing: “{state.note}”</span>}
+      </div>
+      <p className="aa-keys">⌨️ Keys: <b>D</b> draw · <b>S</b> sold · <b>U</b> unsold · <b>C</b> clear bids · team number = bid for that team (type <b>12</b> for team 12; <b>1</b> waits a moment){typed && <b className="aa-typed"> — typing team {typed}…</b>}</p>
 
-      {st === "live" && (
+      {(st === "live" || st === "break") && (
         <div className="aa-main">
           <div className="aa-cur">
             {current ? (
@@ -98,7 +168,7 @@ export default function AuctionAdmin() {
               </>
             ) : (
               <div>
-                <button className="btn" disabled={busy || roundOver} onClick={() => call("auction_draw", {})}>
+                <button className="btn" disabled={busy || roundOver || st !== "live"} onClick={() => call("auction_draw", {})}>
                   {state.round === 1 ? "🎲 Draw next player (random)" : "➡ Next unsold player (list order)"}
                 </button>
                 {roundOver && <p className="sub" style={{ marginTop: ".6rem" }}>No players left in this round.</p>}
@@ -117,13 +187,21 @@ export default function AuctionAdmin() {
                   const tooHigh = nb > s.maxBid;
                   const same = state.current_team_id === t.id;
                   return (
-                    <button key={t.id} className={"aa-team" + (same ? " hold" : "")} disabled={busy || full || tooHigh || same} onClick={() => call("auction_bid", { team: t.id })}>
-                      <b>{t.team_name}</b>
+                    <button key={t.id} className={"aa-team" + (same ? " hold" : "")} title={`Key: ${t.slot}`} disabled={busy || st !== "live" || full || tooHigh || same} onClick={() => call("auction_bid", { team: t.id })}>
+                      <b>{t.slot}. {t.team_name}</b>
                       <span>{s.left} pts · {s.count}/{SQUAD} · max {Math.max(s.maxBid, 0)}</span>
                       <em>{same ? "highest" : full ? "squad full" : tooHigh ? "cannot afford" : `bid ${nb}`}</em>
                     </button>
                   );
                 })}
+              </div>
+              <div className="aa-form" style={{ marginTop: ".8rem" }}>
+                <select value={jumpTeam} onChange={(e) => setJumpTeam(e.target.value)}>
+                  <option value="">— jump the bid: team —</option>
+                  {teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t, stats)}</option>)}
+                </select>
+                <input type="number" min="1" value={jumpPrice} onChange={(e) => setJumpPrice(e.target.value)} placeholder="price" />
+                <button className="btn small" disabled={busy || st !== "live" || !jumpTeam || !jumpPrice} onClick={async () => { await call("auction_set_bid", { team: jumpTeam, price: Number(jumpPrice) }, "Bid updated."); setJumpPrice(""); }}>Set bid</button>
               </div>
             </>
           )}

@@ -181,3 +181,12 @@
 .au-soundbtn { background: rgba(255,255,255,.16); color: #fff; border: 2px solid rgba(255,255,255,.5); }
 .au-soundbtn.on { background: #28b45a; border-color: #28b45a; }
 .au-full-btns { display: flex; gap: .5rem; }
+
+.au-announce { background: #FFBC0D; color: #1a0c05; font-weight: 800; border-radius: 16px; padding: .8rem 1.1rem; text-align: center; line-height: 1.6; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+.au-break h2 { font-size: 2rem; }
+.au-break .au-sub { font-size: 1.15rem; color: #fff; }
+.au-max { color: #FFD25A !important; font-weight: 700; }
+.au-full-note { flex: none; margin-top: 1vmin; background: #FFBC0D; color: #1a0c05; font-weight: 800; border-radius: 3vmin; padding: 1vmin 3vmin; text-align: center; font-size: clamp(1rem, 3vmin, 2.2rem); }
+.au-fullbreak { text-align: center; }
+.au-fullbreak b { display: block; font-size: clamp(3rem, 14vmin, 12rem); color: #FFD25A; line-height: 1.1; }
+.au-fullbreak p { font-size: clamp(1.4rem, 5vmin, 4rem); margin-top: 2vmin; font-weight: 700; }

@@ -33,6 +33,11 @@ create table if not exists public.auction_state (
   updated_at timestamptz not null default now()
 );
 insert into public.auction_state (id) values (1) on conflict do nothing;
+-- break state + a message shown to everyone
+alter table public.auction_state add column if not exists note text;
+alter table public.auction_state drop constraint if exists auction_state_status_check;
+alter table public.auction_state add constraint auction_state_status_check
+  check (status in ('not_started','live','break','ended'));
 alter table public.auction_state enable row level security;
 drop policy if exists "anyone reads auction" on public.auction_state;
 create policy "anyone reads auction" on public.auction_state for select to anon, authenticated using (true);
@@ -64,8 +69,31 @@ create or replace function public.auction_set_status(new_status text) returns vo
   language plpgsql security definer set search_path = public as $$
 begin
   if not auction_is_admin() then raise exception 'Not allowed'; end if;
-  if new_status not in ('not_started','live','ended') then raise exception 'Bad status'; end if;
+  if new_status not in ('not_started','live','break','ended') then raise exception 'Bad status'; end if;
   update auction_state set status = new_status, updated_at = now() where id = 1;
+end $$;
+
+-- Message shown to everyone (break message / announcement). Empty text clears it.
+create or replace function public.auction_set_note(msg text) returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not auction_is_admin() then raise exception 'Not allowed'; end if;
+  update auction_state set note = nullif(trim(msg), ''), updated_at = now() where id = 1;
+end $$;
+
+-- Set the bid straight to a price (instead of tapping +1 many times). It must be higher than the current bid.
+create or replace function public.auction_set_bid(team uuid, price int) returns void
+  language plpgsql security definer set search_path = public as $$
+declare s auction_state;
+begin
+  if not auction_is_admin() then raise exception 'Not allowed'; end if;
+  select * into s from auction_state where id = 1 for update;
+  if s.status <> 'live' or s.current_player_id is null then raise exception 'No player is being auctioned'; end if;
+  if s.current_team_id is not null and price <= s.current_bid then
+    raise exception 'The new bid must be higher than the current bid (%)', s.current_bid;
+  end if;
+  perform auction_check_team(team, price, null);
+  update auction_state set current_bid = price, current_team_id = team, updated_at = now() where id = 1;
 end $$;
 
 create or replace function public.auction_start_round2() returns void
@@ -192,7 +220,7 @@ begin
          sold_team_id = null, sold_price = null, decided_at = null, decided_round = null
     where id is not null;  -- Supabase refuses an UPDATE without WHERE
   update auction_state set status = 'not_started', round = 1, current_player_id = null, current_bid = 1,
-         current_team_id = null, draw_no = 0, updated_at = now() where id = 1;
+         current_team_id = null, draw_no = 0, note = null, updated_at = now() where id = 1;
 end $$;
 
 -- Shared checks: 100 points, at most 8 players, and 1 point kept for every player still to buy
@@ -257,7 +285,7 @@ begin
     'auction_set_status(text)','auction_start_round2()','auction_draw()','auction_bid(uuid)',
     'auction_clear_bid()','auction_sold()','auction_unsold()','auction_undo_last()',
     'auction_set_absent(uuid,boolean)','auction_reset()','auction_is_admin()',
-    'auction_edit_sale(uuid,uuid,int)','auction_return_to_pool(uuid)','auction_assign(uuid,uuid,int)'] loop
+    'auction_set_note(text)','auction_set_bid(uuid,int)','auction_edit_sale(uuid,uuid,int)','auction_return_to_pool(uuid)','auction_assign(uuid,uuid,int)'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
