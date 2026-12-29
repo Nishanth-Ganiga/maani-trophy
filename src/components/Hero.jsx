@@ -24,6 +24,7 @@ const slides = [
       { name: "ಸುಜಯ್ ಆರ್.ಕೆ", phone: "9611971405" },
     ],
     cta: true,
+    auction: true,
   },
   {
     id: "memory",
@@ -45,13 +46,14 @@ const slides = [
       "radial-gradient(circle at 72% 48%, #1E51A4 0%, #0B2554 50%, #030A17 100%)",
     kicker: "ಪಂದ್ಯಾವಳಿಯ ದಿನಾಂಕಗಳು",
     title: "23 ಮತ್ತು 24 ಜನವರಿ 2027",
-    text: "ಮಾಣಿ ಟ್ರೋಫಿ ಪಂದ್ಯಗಳು ಶನಿವಾರ ಮತ್ತು ಭಾನುವಾರ ನಡೆಯಲಿವೆ. ಇಂದೇ ನಿಮ್ಮ ತಂಡವನ್ನು ನೋಂದಾಯಿಸಿ!",
+    text: "ಮಾಣಿ ಟ್ರೋಫಿ ಪಂದ್ಯಗಳು ಶನಿವಾರ ಮತ್ತು ಭಾನುವಾರ ನಡೆಯಲಿವೆ.\nಆಟಗಾರರ ಲೈವ್ ಹರಾಜು: 3 ಜನವರಿ 2027, ಬೆಳಿಗ್ಗೆ 9:30.",
     dates: [
       { day: "23", week: "ಶನಿವಾರ" },
       { day: "24", week: "ಭಾನುವಾರ" },
     ],
     countdown: true,
     cta: true,
+    auction: true,
   },
   {
     id: "timing",
@@ -269,6 +271,12 @@ const Hero = () => {
                     whileHover={{ scale: 1.05, y: -3 }} whileTap={{ scale: 0.95 }}>
                     ಆಟಗಾರ ನೋಂದಣಿ ಮಾಡಿ 🏏
                   </motion.a>
+                  {item.auction && (
+                    <motion.a href="#/auction" className="cta-secondary"
+                      whileHover={{ scale: 1.05, y: -3 }} whileTap={{ scale: 0.95 }}>
+                      🔴 ಲೈವ್ ಹರಾಜು
+                    </motion.a>
+                  )}
                 </div>
               )}
             </motion.div>

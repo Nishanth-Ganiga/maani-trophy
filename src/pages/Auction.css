@@ -1,0 +1,79 @@
+.au-page { padding-top: 120px; }
+.au-wrap { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.2rem; }
+.au-head { text-align: center; }
+.au-head h1 { font-size: 2.2rem; font-weight: 900; color: #FFD25A; }
+.au-head p { color: rgba(255,255,255,.75); margin-top: .2rem; }
+.au-live { display: inline-block; font-size: .8rem; vertical-align: middle; background: #DA291C; color: #fff; border-radius: 20px; padding: .2rem .7rem; margin-left: .4rem; animation: aublink 1.4s infinite; }
+@keyframes aublink { 50% { opacity: .45; } }
+.au-rules { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
+.au-rules span { background: rgba(255,188,13,.14); border: 1px solid rgba(255,188,13,.6); border-radius: 30px; padding: .45rem 1rem; font-size: .9rem; }
+.au-rules b { color: #FFD25A; }
+.au-banner, .au-card, .au-stage { background: rgba(8,12,28,.78); border: 1px solid rgba(255,188,13,.35); border-radius: 22px; padding: 1.4rem; }
+.au-banner { text-align: center; }
+.au-banner h2, .au-card h2 { color: #FFD25A; font-size: 1.35rem; margin-bottom: .6rem; }
+.au-sub { color: rgba(255,255,255,.75); line-height: 1.7; }
+.au-count { display: flex; justify-content: center; gap: .7rem; margin-top: 1rem; }
+.au-count div { background: #FFBC0D; color: #111; border-radius: 14px; min-width: 70px; padding: .6rem .4rem; display: flex; flex-direction: column; }
+.au-count b { font-size: 1.8rem; font-family: 'Poppins', sans-serif; line-height: 1.1; }
+.au-count span { font-size: .75rem; font-weight: 700; }
+
+.au-stage { display: flex; flex-direction: column; align-items: center; gap: .8rem; }
+.au-round { background: rgba(255,255,255,.1); border-radius: 30px; padding: .35rem 1rem; font-weight: 700; font-size: .9rem; text-align: center; }
+.au-player { display: flex; flex-direction: column; align-items: center; gap: .4rem; width: 100%; }
+.au-photo { width: min(320px, 78vw); aspect-ratio: 3 / 4; border-radius: 22px; overflow: hidden; border: 4px solid #FFBC0D; background: #111; box-shadow: 0 18px 40px rgba(0,0,0,.5); }
+.au-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.au-pname { font-size: 2rem; font-weight: 900; text-align: center; line-height: 1.2; }
+.au-prole { color: #FFD25A; font-weight: 700; }
+.au-player.shuffling .au-photo { animation: aushake .12s infinite; border-color: #fff; }
+@keyframes aushake { 50% { transform: scale(1.015) rotate(.4deg); } }
+.au-draw { font-size: 1.2rem; font-weight: 800; color: #FFD25A; }
+.au-bid { display: flex; flex-direction: column; align-items: center; background: #FFBC0D; color: #111; border-radius: 20px; padding: .5rem 2.2rem; margin-top: .4rem; }
+.au-bid span { font-weight: 700; font-size: .85rem; }
+.au-bid b { font-family: 'Poppins', sans-serif; font-size: 3.6rem; line-height: 1; }
+.au-bid small { font-weight: 700; opacity: .7; }
+.au-holder { display: flex; align-items: center; gap: .6rem; font-size: 1.25rem; font-weight: 800; }
+.au-wait { text-align: center; width: 100%; }
+.au-last small { color: rgba(255,255,255,.6); display: block; margin-bottom: .3rem; }
+.au-last .au-photo { width: min(200px, 55vw); }
+.au-last .au-pname { font-size: 1.4rem; }
+.au-sold { color: #5BE38E; font-weight: 800; font-size: 1.1rem; text-align: center; }
+.au-unsold { color: #ff8a80; font-weight: 800; }
+
+.au-logo { border-radius: 10px; object-fit: contain; background: #fff; flex: none; }
+.au-logo-empty { display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.12); font-size: 1.1rem; }
+.au-how { margin-left: 1.3rem; display: flex; flex-direction: column; gap: .45rem; line-height: 1.7; color: rgba(255,255,255,.88); }
+
+.au-teams { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem; }
+.au-team { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); border-radius: 16px; padding: .6rem .8rem; }
+.au-team.hold { border-color: #FFBC0D; box-shadow: 0 0 0 2px rgba(255,188,13,.5); }
+.au-team summary { display: flex; align-items: center; gap: .7rem; cursor: pointer; list-style: none; }
+.au-team summary::-webkit-details-marker { display: none; }
+.au-tinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.au-tinfo b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-tinfo small, .au-pts small { color: rgba(255,255,255,.65); }
+.au-pts { display: flex; flex-direction: column; align-items: center; background: rgba(255,188,13,.18); border-radius: 12px; padding: .2rem .6rem; }
+.au-pts b { font-family: 'Poppins', sans-serif; font-size: 1.4rem; color: #FFD25A; line-height: 1.1; }
+.au-squad { list-style: none; margin-top: .6rem; display: flex; flex-direction: column; gap: .4rem; }
+.au-squad li, .au-log li { display: flex; align-items: center; gap: .6rem; }
+.au-squad em, .au-lteam b { margin-left: auto; font-style: normal; font-weight: 800; color: #FFD25A; }
+.au-squad .none { color: rgba(255,255,255,.55); }
+.au-mini { flex: none; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: rgba(255,255,255,.14); display: inline-flex; align-items: center; justify-content: center; }
+.au-mini img { width: 100%; height: 100%; object-fit: cover; }
+.au-log { list-style: none; display: flex; flex-direction: column; gap: .5rem; max-height: 420px; overflow-y: auto; }
+.au-log li { border-bottom: 1px solid rgba(255,255,255,.1); padding-bottom: .5rem; }
+.au-log li.no .au-lteam { color: #ff8a80; }
+.au-lname { font-weight: 700; }
+.au-lteam { margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; text-align: right; font-size: .9rem; }
+.au-sum { cursor: pointer; font-weight: 700; padding: .4rem 0; }
+.au-sum b { color: #FFD25A; }
+.au-pool { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 .8rem; max-height: 320px; overflow-y: auto; }
+.au-pool li { background: rgba(255,255,255,.08); border-radius: 20px; padding: .25rem .7rem; font-size: .85rem; }
+.au-pool li.now { background: #FFBC0D; color: #111; font-weight: 800; }
+
+@media (max-width: 700px) {
+  .au-teams { grid-template-columns: 1fr; }
+  .au-pname { font-size: 1.6rem; }
+  .au-head h1 { font-size: 1.7rem; }
+  .au-page { padding-top: 112px; }
+  .au-count div { min-width: 58px; }
+}

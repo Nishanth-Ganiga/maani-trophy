@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 const links = [
   { label: 'ಮುಖಪುಟ', href: '#/' },
   { label: 'ಆಟಗಾರ ನೋಂದಣಿ', href: '#/player' },
+  { label: 'ಲೈವ್ ಹರಾಜು 🔴', href: '#/auction' },
 ];
 
 const Navbar = () => {

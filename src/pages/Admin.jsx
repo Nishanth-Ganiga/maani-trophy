@@ -3,6 +3,7 @@ import Navbar from "../components/Navbar";
 import { supabase } from "../lib/supabase";
 import { PHOTO_BUCKET, PHOTO_TYPES, MAX_PHOTO_BYTES } from "../lib/options";
 import { NotConfigured } from "./Shared";
+import AuctionAdmin from "./AuctionAdmin";
 import "./Pages.css";
 
 const toCSV = (rows) => {
@@ -254,6 +255,7 @@ function Dashboard({ onLogout }) {
       <div className="toolbar">
         <button className={"btn small tab " + (tab === "teams" ? "active" : "ghost")} onClick={() => setTab("teams")}>Teams</button>
         <button className={"btn small tab " + (tab === "players" ? "active" : "ghost")} onClick={() => setTab("players")}>Players</button>
+        <button className={"btn small tab " + (tab === "auction" ? "active" : "ghost")} onClick={() => setTab("auction")}>🔴 Live Auction</button>
         <input
           placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)}
           style={{ padding: ".5rem 1rem", borderRadius: 20, border: "2px solid rgba(255,255,255,.3)", background: "rgba(255,255,255,.08)", color: "#fff", fontFamily: "inherit" }}
@@ -265,6 +267,7 @@ function Dashboard({ onLogout }) {
       </div>
 
       <div className="table-wrap">
+        {tab === "auction" && <AuctionAdmin />}
         {tab === "teams" && <TeamSlots teams={teams} reload={load} />}
         {tab === "teams" && legacyRows.length > 0 && <h3 className="slots-title" style={{ marginTop: "1.6rem" }}>Earlier team registrations (not in the 16 slots)</h3>}
         {tab === "teams" ? (
@@ -280,7 +283,7 @@ function Dashboard({ onLogout }) {
               ))}
             </tbody>
           </table>
-        ) : (
+        ) : tab === "auction" ? null : (
           <table>
             <thead><tr><th>#</th><th>Photo</th><th>Name</th><th>Mobile</th><th>Role</th><th>Jersey name</th><th>Jersey size</th><th>Registered on</th><th className="sticky-col"></th></tr></thead>
             <tbody>

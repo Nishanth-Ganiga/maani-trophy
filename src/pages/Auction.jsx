@@ -1,0 +1,235 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import Navbar from "../components/Navbar";
+import { supabaseReady } from "../lib/supabase";
+import { useAuction, teamStats, ROLE_KN, POINTS, SQUAD, AUCTION_START } from "../lib/auction";
+import { NotConfigured } from "./Shared";
+import "./Pages.css";
+import "./Auction.css";
+
+const DAY = 86400000;
+
+const Logo = ({ t, size = 44 }) =>
+  t?.logo_url ? <img className="au-logo" src={t.logo_url} alt="" style={{ width: size, height: size }} />
+              : <span className="au-logo au-logo-empty" style={{ width: size, height: size }}>🏏</span>;
+
+function Countdown() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const diff = AUCTION_START.getTime() - now;
+  if (diff <= 0) return <p className="au-sub">ಹರಾಜು ಆರಂಭವಾಗಲಿದೆ… ದಯವಿಟ್ಟು ಕಾಯಿರಿ 🙏</p>;
+  const d = Math.floor(diff / DAY), h = Math.floor((diff % DAY) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
+  return (
+    <div className="au-count">
+      {[[d, "ದಿನ"], [h, "ಗಂಟೆ"], [m, "ನಿಮಿಷ"], [s, "ಸೆಕೆಂಡ್"]].map(([n, l]) => (
+        <div key={l}><b>{String(n).padStart(2, "0")}</b><span>{l}</span></div>
+      ))}
+    </div>
+  );
+}
+
+function PlayerCard({ p, children, shuffling }) {
+  return (
+    <div className={"au-player" + (shuffling ? " shuffling" : "")}>
+      <div className="au-photo">{p?.photo_url && <img src={p.photo_url} alt="" />}</div>
+      <div className="au-pname">{p?.full_name}</div>
+      <div className="au-prole">{ROLE_KN[p?.role] || ""}{p ? ` · #${p.no}` : ""}</div>
+      {children}
+    </div>
+  );
+}
+
+export default function Auction() {
+  const { state, players, teams, error, loaded } = useAuction();
+  const teamById = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t])), [teams]);
+  const current = state?.current_player_id ? players.find((p) => p.id === state.current_player_id) : null;
+  const holder = state?.current_team_id ? teamById[state.current_team_id] : null;
+  const live = (state?.status || "not_started") === "live";
+
+  const pool = useMemo(() => players.filter((p) => p.auction_status === "pending"), [players]);
+  const unsoldR1 = useMemo(() => players.filter((p) => p.auction_status === "unsold"), [players]);
+  const unsoldFinal = useMemo(() => players.filter((p) => p.auction_status === "unsold_final"), [players]);
+  const decided = useMemo(
+    () => players.filter((p) => p.decided_at).sort((a, b) => new Date(b.decided_at) - new Date(a.decided_at)),
+    [players]
+  );
+  const last = decided[0];
+
+  // --- random draw reveal: the result is chosen by the server; the page just shows a shuffle first ---
+  const [shuffleId, setShuffleId] = useState(null);
+  const prevDraw = useRef(null);
+  const timer = useRef(null);
+  const poolRef = useRef(pool);
+  poolRef.current = pool;
+  useEffect(() => {
+    if (!state) return;
+    if (prevDraw.current === null) { prevDraw.current = state.draw_no; return; }
+    if (state.draw_no === prevDraw.current) return;
+    prevDraw.current = state.draw_no;
+    if (state.round !== 1 || poolRef.current.length < 2) return;
+    let delay = 60;
+    const tick = () => {
+      const list = poolRef.current;
+      setShuffleId(list[Math.floor(Math.random() * list.length)].id);
+      delay *= 1.13;
+      if (delay < 450) timer.current = setTimeout(tick, delay);
+      else setShuffleId(null);
+    };
+    tick();
+    return () => clearTimeout(timer.current);
+  }, [state?.draw_no]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const shuffling = shuffleId && players.find((p) => p.id === shuffleId);
+
+  const stats = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, teamStats(t, players)])), [teams, players]);
+  const soldCount = players.filter((p) => p.auction_status === "sold").length;
+
+  return (
+    <div className="page au-page">
+      <Navbar />
+      <div className="au-wrap">
+        <div className="au-head">
+          <h1>ಲೈವ್ ಹರಾಜು {live && <span className="au-live">● LIVE</span>}</h1>
+          <p>ಮಾಣಿ ಟ್ರೋಫಿ 2027 · ದರ್ಖಾಸ್ತ್ ಕಾಲೋನಿ ಗೆಳೆಯರ ಬಳಗ</p>
+        </div>
+
+        <NotConfigured />
+        {supabaseReady && error && (
+          <div className="msg err">ಹರಾಜಿನ ಮಾಹಿತಿ ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</div>
+        )}
+
+        <div className="au-rules">
+          <span>🎯 ಪ್ರತಿ ತಂಡಕ್ಕೆ <b>{POINTS}</b> ಪಾಯಿಂಟ್ಸ್</span>
+          <span>👥 ಹರಾಜಿನಲ್ಲಿ <b>{SQUAD}</b> ಆಟಗಾರರು + 1 ಐಕಾನ್ = 9</span>
+          <span>💰 ಮೂಲ ಬೆಲೆ <b>1</b> · ಪ್ರತಿ ಬಿಡ್ <b>+1</b></span>
+        </div>
+
+        {loaded && !live && (state?.status === "ended" ? (
+          <div className="au-banner">🏆 ಹರಾಜು ಮುಕ್ತಾಯವಾಗಿದೆ! ಕೆಳಗೆ ತಂಡಗಳ ಅಂತಿಮ ಆಟಗಾರರ ಪಟ್ಟಿ ನೋಡಿ.</div>
+        ) : (
+          <div className="au-banner">
+            <h2>ಹರಾಜು ದಿನಾಂಕ: 3 ಜನವರಿ 2027 · ಬೆಳಿಗ್ಗೆ 9:30</h2>
+            <p className="au-sub">ಬೆಳಿಗ್ಗೆ 9:30 ನಿಗದಿತ ಸಮಯ. ಕೆಲವೊಮ್ಮೆ ಸ್ವಲ್ಪ ತಡವಾಗಿ ಆರಂಭವಾಗಬಹುದು.</p>
+            <Countdown />
+          </div>
+        ))}
+
+        {live && (
+          <section className="au-stage">
+            <div className="au-round">{state.round === 1 ? "ಸುತ್ತು 1 · ಯಾದೃಚ್ಛಿಕ ಡ್ರಾ 🎲" : "ಸುತ್ತು 2 · ಮಾರಾಟವಾಗದ ಆಟಗಾರರು (ಪಟ್ಟಿಯ ಕ್ರಮದಲ್ಲಿ)"}</div>
+            {shuffling ? (
+              <PlayerCard p={shuffling} shuffling><div className="au-draw">🎲 ಡ್ರಾ ನಡೆಯುತ್ತಿದೆ…</div></PlayerCard>
+            ) : current ? (
+              <PlayerCard p={current}>
+                <div className="au-bid">
+                  <span>ಪ್ರಸ್ತುತ ಬಿಡ್</span>
+                  <b>{holder ? state.current_bid : "—"}</b>
+                  <small>ಮೂಲ ಬೆಲೆ 1</small>
+                </div>
+                <div className="au-holder">
+                  {holder ? (<><Logo t={holder} size={36} /> <span>{holder.team_name}</span></>) : <span>ಇನ್ನೂ ಯಾರೂ ಬಿಡ್ ಮಾಡಿಲ್ಲ</span>}
+                </div>
+              </PlayerCard>
+            ) : (
+              <div className="au-wait">
+                {last && (
+                  <div className="au-last">
+                    <small>ಕೊನೆಯ ಫಲಿತಾಂಶ</small>
+                    <PlayerCard p={last}>
+                      {last.auction_status === "sold" ? (
+                        <div className="au-sold">✅ ಮಾರಾಟ: {teamById[last.sold_team_id]?.team_name} · {last.sold_price} ಪಾಯಿಂಟ್ಸ್</div>
+                      ) : <div className="au-unsold">❌ ಮಾರಾಟವಾಗಿಲ್ಲ</div>}
+                    </PlayerCard>
+                  </div>
+                )}
+                <p className="au-sub">ಮುಂದಿನ ಆಟಗಾರನಿಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ…</p>
+              </div>
+            )}
+          </section>
+        )}
+
+        <section className="au-card">
+          <h2>🎲 ಡ್ರಾ ಹೇಗೆ ನಡೆಯುತ್ತದೆ?</h2>
+          <ol className="au-how">
+            <li>ಡ್ರಾದಲ್ಲಿ ಉಳಿದಿರುವ ಎಲ್ಲಾ ಆಟಗಾರರ ಹೆಸರುಗಳು ಈ ಪುಟದಲ್ಲಿ ಎಲ್ಲರಿಗೂ ಕಾಣುತ್ತವೆ.</li>
+            <li>ನಿರ್ವಾಹಕರು ಒಂದು ಬಟನ್ ಒತ್ತಿದಾಗ ಸಿಸ್ಟಮ್ ತಾನಾಗಿಯೇ ಒಬ್ಬ ಆಟಗಾರನನ್ನು ಯಾದೃಚ್ಛಿಕವಾಗಿ ಆರಿಸುತ್ತದೆ — ಯಾರನ್ನು ಆರಿಸಬೇಕೆಂದು ಯಾರೂ ನಿರ್ಧರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.</li>
+            <li>ಆಟಗಾರರ ಫೋಟೋಗಳು ವೇಗವಾಗಿ ಬದಲಾಗಿ, ನಿಧಾನವಾಗಿ ನಿಂತಾಗ ಆರಿಸಿದ ಆಟಗಾರ ಕಾಣುತ್ತಾರೆ.</li>
+            <li>ಆರಿಸಿದ ಆಟಗಾರ ಡ್ರಾ ಪಟ್ಟಿಯಿಂದ ಹೊರಹೋಗುತ್ತಾರೆ. ಎಲ್ಲರಿಗೂ ಸಮಾನ ಅವಕಾಶ.</li>
+            <li>ಮಾರಾಟವಾಗದ ಆಟಗಾರರು 2ನೇ ಸುತ್ತಿನಲ್ಲಿ ಪಟ್ಟಿಯ ಕ್ರಮದಲ್ಲಿ ಮತ್ತೆ ಮೂಲ ಬೆಲೆ 1 ರಿಂದ ಬರುತ್ತಾರೆ.</li>
+          </ol>
+        </section>
+
+        <section className="au-card">
+          <h2>🏏 ತಂಡಗಳು</h2>
+          {teams.length === 0 && <p className="au-sub">ತಂಡಗಳ ಮಾಹಿತಿ ಶೀಘ್ರದಲ್ಲೇ…</p>}
+          <div className="au-teams">
+            {teams.map((t) => {
+              const st = stats[t.id];
+              return (
+                <details className={"au-team" + (holder?.id === t.id ? " hold" : "")} key={t.id}>
+                  <summary>
+                    <Logo t={t} />
+                    <div className="au-tinfo">
+                      <b>{t.team_name}</b>
+                      <small>{st.count}/{SQUAD} ಆಟಗಾರರು</small>
+                    </div>
+                    <div className="au-pts"><b>{st.left}</b><small>ಪಾಯಿಂಟ್ಸ್</small></div>
+                  </summary>
+                  <ul className="au-squad">
+                    <li className="icon">
+                      <span className="au-mini">{t.icon_photo_url ? <img src={t.icon_photo_url} alt="" /> : "⭐"}</span>
+                      <span>{t.icon_player || "ಐಕಾನ್ ಆಟಗಾರ"}</span><em>⭐ ಐಕಾನ್</em>
+                    </li>
+                    {st.bought.map((p) => (
+                      <li key={p.id}>
+                        <span className="au-mini">{p.photo_url && <img src={p.photo_url} alt="" />}</span>
+                        <span>{p.full_name}</span><em>{p.sold_price}</em>
+                      </li>
+                    ))}
+                    {st.bought.length === 0 && <li className="none">ಇನ್ನೂ ಆಟಗಾರರಿಲ್ಲ</li>}
+                  </ul>
+                </details>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="au-card">
+          <h2>📜 ಮಾರಾಟದ ಪಟ್ಟಿ ({soldCount})</h2>
+          {decided.length === 0 && <p className="au-sub">ಇನ್ನೂ ಯಾವುದೇ ಮಾರಾಟ ನಡೆದಿಲ್ಲ.</p>}
+          <ul className="au-log">
+            {decided.map((p) => (
+              <li key={p.id} className={p.auction_status === "sold" ? "" : "no"}>
+                <span className="au-mini">{p.photo_url && <img src={p.photo_url} alt="" />}</span>
+                <span className="au-lname">{p.full_name}</span>
+                {p.auction_status === "sold"
+                  ? <span className="au-lteam"><Logo t={teamById[p.sold_team_id]} size={22} /> {teamById[p.sold_team_id]?.team_name} · <b>{p.sold_price}</b></span>
+                  : <span className="au-lteam">{p.auction_status === "unsold" ? "ಮಾರಾಟವಾಗಿಲ್ಲ (2ನೇ ಸುತ್ತಿಗೆ)" : "ಮಾರಾಟವಾಗಿಲ್ಲ"}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="au-card">
+          <details>
+            <summary className="au-sum">🎟️ ಡ್ರಾದಲ್ಲಿ ಉಳಿದಿರುವ ಆಟಗಾರರು: <b>{pool.length}</b></summary>
+            <ul className="au-pool">
+              {pool.map((p) => <li key={p.id} className={p.id === state?.current_player_id ? "now" : ""}>#{p.no} {p.full_name}</li>)}
+            </ul>
+          </details>
+          {unsoldR1.length > 0 && (
+            <details>
+              <summary className="au-sum">🔁 2ನೇ ಸುತ್ತಿಗಾಗಿ (ಮಾರಾಟವಾಗದವರು): <b>{unsoldR1.length}</b></summary>
+              <ul className="au-pool">{unsoldR1.map((p) => <li key={p.id}>#{p.no} {p.full_name}</li>)}</ul>
+            </details>
+          )}
+          {unsoldFinal.length > 0 && (
+            <details>
+              <summary className="au-sum">❌ ಅಂತಿಮವಾಗಿ ಮಾರಾಟವಾಗದವರು: <b>{unsoldFinal.length}</b></summary>
+              <ul className="au-pool">{unsoldFinal.map((p) => <li key={p.id}>#{p.no} {p.full_name}</li>)}</ul>
+            </details>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
