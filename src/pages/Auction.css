@@ -84,13 +84,13 @@
 }
 
 @media (min-width: 900px) {
-  .au-stage > .au-player { display: grid; grid-template-columns: 340px 1fr; column-gap: 3rem; align-content: center; justify-items: start; text-align: left; }
-  .au-stage > .au-player .au-photo { grid-column: 1; grid-row: 1 / span 6; width: 340px; }
-  .au-stage > .au-player > :not(.au-photo) { grid-column: 2; }
-  .au-stage > .au-player .au-pname { font-size: 2.8rem; text-align: left; }
-  .au-stage > .au-player .au-bid { margin-top: 1rem; padding: .7rem 3rem; }
-  .au-stage > .au-player .au-bid b { font-size: 5rem; }
-  .au-stage > .au-player .au-holder { margin-top: .6rem; font-size: 1.5rem; }
+  :is(.au-stage > .au-player, .au-stage > .au-reel > .au-player) { display: grid; grid-template-columns: 340px 1fr; column-gap: 3rem; align-content: center; justify-items: start; text-align: left; }
+  :is(.au-stage > .au-player, .au-stage > .au-reel > .au-player) .au-photo { grid-column: 1; grid-row: 1 / span 6; width: 340px; }
+  :is(.au-stage > .au-player, .au-stage > .au-reel > .au-player) > :not(.au-photo) { grid-column: 2; }
+  :is(.au-stage > .au-player, .au-stage > .au-reel > .au-player) .au-pname { font-size: 2.8rem; text-align: left; }
+  :is(.au-stage > .au-player, .au-stage > .au-reel > .au-player) .au-bid { margin-top: 1rem; padding: .7rem 3rem; }
+  :is(.au-stage > .au-player, .au-stage > .au-reel > .au-player) .au-bid b { font-size: 5rem; }
+  :is(.au-stage > .au-player, .au-stage > .au-reel > .au-player) .au-holder { margin-top: .6rem; font-size: 1.5rem; }
 }
 
 /* ---- matching warm theme (orange / gold) ---- */
@@ -154,3 +154,24 @@
   .au-full .au-sold, .au-full .au-unsold { align-items: center; text-align: center; }
   .au-full .au-last .au-photo { height: 30vh; width: 24vh; }
 }
+
+/* ---- draw reveal: spinning reel -> landing ---- */
+.au-reel { display: contents; }
+.au-reel-head { font-size: 1.25rem; font-weight: 900; color: #FFD25A; text-align: center; letter-spacing: .02em; }
+.au-reel.land .au-reel-head { font-size: 1.7rem; color: #fff; animation: aupulse .7s ease-out; }
+.au-full .au-reel-head { font-size: clamp(1.2rem, 3.4vmin, 2.6rem); }
+.au-full .au-reel.land .au-reel-head { font-size: clamp(1.6rem, 5vmin, 4rem); }
+.au-player.shuffling { animation: auslide .14s ease-out; }
+.au-player.shuffling .au-photo { animation: none; border-color: #fff; filter: saturate(1.2) contrast(1.05); }
+.au-player.shuffling .au-pname { opacity: .92; }
+.au-player.landed .au-photo { border-color: #fff; box-shadow: 0 0 0 .45rem rgba(255,188,13,.55), 0 0 70px 12px rgba(255,188,13,.75); animation: auland .8s cubic-bezier(.2,1.4,.4,1); }
+.au-player.landed .au-pname { color: #FFD25A; animation: aufade .5s .15s both; }
+.au-player.landed .au-prole { animation: aufade .5s .3s both; }
+@keyframes auslide { from { transform: translateY(14px); opacity: .45; } to { transform: none; opacity: 1; } }
+@keyframes auland { 0% { transform: scale(.72); } 60% { transform: scale(1.07); } 100% { transform: scale(1); } }
+@keyframes aufade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes aupulse { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
+.au-burst { position: fixed; left: 50%; top: 46%; width: 0; height: 0; z-index: 3500; pointer-events: none; }
+.au-burst i { position: absolute; left: -.5vmin; top: -1vmin; width: 1.1vmin; height: 2.2vmin; border-radius: 2px; opacity: 0; animation: auburst 1.7s ease-out forwards; }
+@keyframes auburst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) rotate(260deg); } }
+@media (prefers-reduced-motion: reduce) { .au-player.shuffling, .au-player.landed .au-photo, .au-burst i { animation: none; } }

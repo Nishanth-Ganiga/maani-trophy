@@ -27,9 +27,9 @@ function Countdown() {
   );
 }
 
-function PlayerCard({ p, children, shuffling }) {
+function PlayerCard({ p, children, shuffling, landed }) {
   return (
-    <div className={"au-player" + (shuffling ? " shuffling" : "")}>
+    <div className={"au-player" + (shuffling ? " shuffling" : "") + (landed ? " landed" : "")}>
       <div className="au-photo">{p?.photo_url && <img src={p.photo_url} alt="" />}</div>
       <div className="au-pname">{p?.full_name}</div>
       <div className="au-prole">{ROLE_KN[p?.role] || ""}{p ? ` · #${p.no}` : ""}</div>
@@ -56,31 +56,43 @@ export default function Auction() {
   );
   const last = decided[0];
 
-  // --- random draw reveal: the result is chosen by the server; the page just shows a shuffle first ---
-  const [shuffleId, setShuffleId] = useState(null);
-  const prevDraw = useRef(null);
-  const timer = useRef(null);
-  const poolRef = useRef(pool);
-  poolRef.current = pool;
+  // --- random draw reveal ---
+  // The server picks the player instantly, but the page never shows that player until the reveal is over:
+  // while `pending` is true we only show a spinning reel of OTHER players, then land on the picked one.
+  const [revealed, setRevealed] = useState(null); // last draw number whose reveal has finished (null = page just opened)
+  const [phase, setPhase] = useState(null);       // "spin" | "land" | null
+  const [spinId, setSpinId] = useState(null);
+  const pending = !!state && revealed !== null && state.draw_no !== revealed && state.round === 1 && !!state.current_player_id;
+  const candRef = useRef([]);
+  candRef.current = (() => {
+    const others = pool.filter((p) => p.id !== state?.current_player_id);
+    return others.length >= 3 ? others : players.filter((p) => p.id !== state?.current_player_id && p.auction_status !== "absent");
+  })();
+  const currentId = state?.current_player_id;
+  const drawNo = state?.draw_no;
   useEffect(() => {
-    if (!state) return;
-    if (prevDraw.current === null) { prevDraw.current = state.draw_no; return; }
-    if (state.draw_no === prevDraw.current) return;
-    prevDraw.current = state.draw_no;
-    if (state.round !== 1 || poolRef.current.length < 2) return;
-    let delay = 60;
+    if (drawNo === undefined) return;
+    if (revealed === null) { setRevealed(drawNo); return; }   // opened mid-auction: no replay
+    if (drawNo === revealed) return;
+    if (state.round !== 1 || !currentId) { setRevealed(drawNo); return; } // round 2 is list order - nothing to shuffle
+    let alive = true, t = null, delay = 70, lastId = null;
+    setPhase("spin"); setSpinId(null);
     const tick = () => {
-      const list = poolRef.current;
-      setShuffleId(list[Math.floor(Math.random() * list.length)].id);
-      delay *= 1.13;
-      if (delay < 450) timer.current = setTimeout(tick, delay);
-      else setShuffleId(null);
+      if (!alive) return;
+      const list = candRef.current.filter((p) => p.id !== lastId);
+      if (list.length) { lastId = list[Math.floor(Math.random() * list.length)].id; setSpinId(lastId); }
+      delay *= 1.1;
+      if (delay < 540) t = setTimeout(tick, delay);
+      else {
+        setSpinId(currentId); setPhase("land");
+        t = setTimeout(() => { if (!alive) return; setPhase(null); setSpinId(null); setRevealed(drawNo); }, 2600);
+      }
     };
     tick();
-    return () => clearTimeout(timer.current);
-  }, [state?.draw_no]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const shuffling = shuffleId && players.find((p) => p.id === shuffleId);
+    return () => { alive = false; clearTimeout(t); };
+  }, [drawNo, revealed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const spinPlayer = pending && spinId ? players.find((p) => p.id === spinId) : null;
+  const burst = useMemo(() => Array.from({ length: 26 }, (_, i) => ({ a: (360 / 26) * i + (i % 2) * 7, d: 38 + (i % 5) * 9, c: ["#FFBC0D", "#fff", "#ff7a1a", "#ffd25a"][i % 4] })), []);
 
   const stats = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, teamStats(t, players)])), [teams, players]);
   const soldCount = players.filter((p) => p.auction_status === "sold").length;
@@ -113,8 +125,13 @@ export default function Auction() {
   const renderStage = (big) => (
     <>
       <div className="au-round">{state.round === 1 ? "ಸುತ್ತು 1 · ಯಾದೃಚ್ಛಿಕ ಡ್ರಾ 🎲" : "ಸುತ್ತು 2 · ಮಾರಾಟವಾಗದ ಆಟಗಾರರು (ಪಟ್ಟಿಯ ಕ್ರಮದಲ್ಲಿ)"}</div>
-            {shuffling ? (
-              <PlayerCard p={shuffling} shuffling><div className="au-draw">🎲 ಡ್ರಾ ನಡೆಯುತ್ತಿದೆ…</div></PlayerCard>
+            {pending ? (
+              <div className={"au-reel " + phase}>
+                <div className="au-reel-head">{phase === "land" ? "🎉 ಆಯ್ಕೆಯಾದ ಆಟಗಾರ!" : "🎲 ಡ್ರಾ ನಡೆಯುತ್ತಿದೆ…"}</div>
+                <PlayerCard key={(spinPlayer?.id || "x") + phase} p={spinPlayer} shuffling={phase === "spin"} landed={phase === "land"}>
+                  {phase === "land" && <div className="au-burst">{burst.map((b, i) => <i key={i} style={{ "--a": b.a + "deg", "--d": b.d + "vmin", background: b.c }} />)}</div>}
+                </PlayerCard>
+              </div>
             ) : current ? (
               <PlayerCard p={current}>
                 <div className="au-bid">
@@ -249,7 +266,7 @@ export default function Auction() {
           <details>
             <summary className="au-sum">🎟️ ಡ್ರಾದಲ್ಲಿ ಉಳಿದಿರುವ ಆಟಗಾರರು: <b>{pool.length}</b></summary>
             <ul className="au-pool">
-              {pool.map((p) => <li key={p.id} className={p.id === state?.current_player_id ? "now" : ""}>#{p.no} {p.full_name}</li>)}
+              {pool.map((p) => <li key={p.id} className={!pending && p.id === state?.current_player_id ? "now" : ""}>#{p.no} {p.full_name}</li>)}
             </ul>
           </details>
           {unsoldR1.length > 0 && (
