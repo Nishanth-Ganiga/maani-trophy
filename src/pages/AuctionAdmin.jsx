@@ -31,7 +31,7 @@ export default function AuctionAdmin() {
     setBusy(true); setMsg(null);
     const { error: e } = await supabase.rpc(fn, args);
     setBusy(false);
-    if (e) setMsg({ ok: false, text: e.message });
+    if (e) { setMsg({ ok: false, text: e.message }); window.scrollTo({ top: 0, behavior: "smooth" }); window.alert("Failed: " + e.message); }
     else if (ok) setMsg({ ok: true, text: ok });
     reload();
   };

@@ -187,7 +187,8 @@ create or replace function public.auction_reset() returns void
 begin
   if not auction_is_admin() then raise exception 'Not allowed'; end if;
   update players set auction_status = case when auction_status = 'absent' then 'absent' else 'pending' end,
-         sold_team_id = null, sold_price = null, decided_at = null, decided_round = null;
+         sold_team_id = null, sold_price = null, decided_at = null, decided_round = null
+    where id is not null;  -- Supabase refuses an UPDATE without WHERE
   update auction_state set status = 'not_started', round = 1, current_player_id = null, current_bid = 1,
          current_team_id = null, draw_no = 0, updated_at = now() where id = 1;
 end $$;
