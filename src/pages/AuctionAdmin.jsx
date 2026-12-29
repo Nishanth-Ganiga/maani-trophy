@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { supabase } from "../lib/supabase";
-import { useAuction, teamStats, nextBid, SQUAD, POINTS } from "../lib/auction";
+import { useAuction, teamStats, nextBid, photoOf, SQUAD, POINTS } from "../lib/auction";
+import { makeThumb, CACHE_1Y } from "../lib/image";
+import { PHOTO_BUCKET } from "../lib/options";
 
 const ROLE_EN = { wicketkeeper: "Wicketkeeper", batsman: "Batsman", bowler: "Bowler", allrounder: "All-rounder" };
 
@@ -81,7 +84,7 @@ export default function AuctionAdmin() {
           <div className="aa-cur">
             {current ? (
               <>
-                <div className="aa-photo">{current.photo_url && <img src={current.photo_url} alt="" />}</div>
+                <div className="aa-photo">{photoOf(current) && <img src={photoOf(current)} alt="" />}</div>
                 <div>
                   <div className="aa-name">#{current.no} {current.full_name}</div>
                   <div className="sub" style={{ margin: 0 }}>{ROLE_EN[current.role]}</div>
@@ -146,6 +149,16 @@ export default function AuctionAdmin() {
         </table>
       </div>
 
+      <h3 className="slots-title" style={{ marginTop: "1.6rem" }}>Fix a sale / fill a short squad</h3>
+      <ManualAssign players={players} teams={teams} stats={stats} state={state} busy={busy} call={call} />
+      <SalesEditor players={players} teams={teams} busy={busy} call={call} />
+
+      <h3 className="slots-title" style={{ marginTop: "1.6rem" }}>Team squads PDF</h3>
+      <p className="sub">One page per team: logo, icon player and the players bought, with prices. Works at any time, best after the auction.</p>
+      <SquadsPdf teams={teams} stats={stats} />
+
+      <PhotoTools players={players} reload={reload} />
+
       <h3 className="slots-title" style={{ marginTop: "1.6rem" }}>Mark players absent</h3>
       <p className="sub">Absent players are never drawn. Do this before the auction starts, for anyone who will not be there.</p>
       <div className="table-wrap" style={{ maxHeight: 360, overflowY: "auto" }}>
@@ -169,5 +182,160 @@ export default function AuctionAdmin() {
 
       <button className="btn small danger" style={{ marginTop: "1.4rem" }} disabled={busy} onClick={reset}>Reset whole auction (practice only)</button>
     </div>
+  );
+}
+
+const teamLabel = (t, stats) => `${t.slot}. ${t.team_name} (${stats?.[t.id]?.left ?? POINTS} pts, ${stats?.[t.id]?.count ?? 0}/${SQUAD})`;
+
+// give a waiting / unsold player straight to a team
+function ManualAssign({ players, teams, stats, state, busy, call }) {
+  const [pid, setPid] = useState("");
+  const [team, setTeam] = useState("");
+  const [price, setPrice] = useState(1);
+  const avail = players.filter((p) => ["pending", "unsold", "unsold_final"].includes(p.auction_status) && p.id !== state.current_player_id);
+  const go = async () => {
+    if (!pid || !team) return window.alert("Choose a player and a team.");
+    await call("auction_assign", { pid, team, price: Number(price) }, "Player assigned.");
+    setPid("");
+  };
+  return (
+    <div className="aa-box">
+      <b>Assign a player to a team</b>
+      <div className="aa-form">
+        <select value={pid} onChange={(e) => setPid(e.target.value)}>
+          <option value="">— player —</option>
+          {avail.map((p) => <option key={p.id} value={p.id}>{p.no}. {p.full_name} [{p.auction_status}]</option>)}
+        </select>
+        <select value={team} onChange={(e) => setTeam(e.target.value)}>
+          <option value="">— team —</option>
+          {teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t, stats)}</option>)}
+        </select>
+        <input type="number" min="1" value={price} onChange={(e) => setPrice(e.target.value)} title="Price in points" />
+        <button className="btn small" disabled={busy} onClick={go}>Assign</button>
+      </div>
+    </div>
+  );
+}
+
+// change the team / price of a sold player, or give the player back to the draw
+function SalesEditor({ players, teams, busy, call }) {
+  const sold = players.filter((p) => p.auction_status === "sold")
+    .sort((a, b) => new Date(b.decided_at) - new Date(a.decided_at));
+  if (!sold.length) return <p className="sub" style={{ marginTop: ".8rem" }}>No sold players yet.</p>;
+  return (
+    <div className="table-wrap" style={{ maxHeight: 380, overflowY: "auto", marginTop: ".8rem" }}>
+      <table>
+        <thead><tr><th>#</th><th>Player</th><th>Team</th><th>Price</th><th></th></tr></thead>
+        <tbody>{sold.map((p) => <SaleRow key={p.id + p.sold_team_id + p.sold_price} p={p} teams={teams} busy={busy} call={call} />)}</tbody>
+      </table>
+    </div>
+  );
+}
+function SaleRow({ p, teams, busy, call }) {
+  const [team, setTeam] = useState(p.sold_team_id || "");
+  const [price, setPrice] = useState(p.sold_price || 1);
+  const changed = team !== p.sold_team_id || Number(price) !== p.sold_price;
+  return (
+    <tr>
+      <td>{p.no}</td><td>{p.full_name}</td>
+      <td><select value={team} onChange={(e) => setTeam(e.target.value)}>{teams.map((t) => <option key={t.id} value={t.id}>{t.team_name}</option>)}</select></td>
+      <td><input type="number" min="1" value={price} onChange={(e) => setPrice(e.target.value)} style={{ width: 70 }} /></td>
+      <td style={{ display: "flex", gap: ".4rem" }}>
+        <button className="btn small" disabled={busy || !changed} onClick={() => call("auction_edit_sale", { pid: p.id, team, price: Number(price) }, "Sale updated.")}>Save</button>
+        <button className="btn small danger" disabled={busy} onClick={() => window.confirm(`Cancel the sale of ${p.full_name} and give the player back to the draw?`) && call("auction_return_to_pool", { pid: p.id }, "Player returned to the draw.")}>Return to draw</button>
+      </td>
+    </tr>
+  );
+}
+
+// one A4 page per team (uses the browser's Print -> Save as PDF, so Kannada text stays perfect)
+function SquadsPdf({ teams, stats }) {
+  const print = async () => {
+    if (!teams.length) return window.alert("No teams yet.");
+    const imgs = [...document.querySelectorAll(".sq-area img")];
+    await Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }))));
+    const old = document.title;
+    document.title = "Maani-Trophy-Team-Squads";
+    document.body.classList.add("print-teams");
+    window.addEventListener("afterprint", () => { document.body.classList.remove("print-teams"); document.title = old; }, { once: true });
+    window.print();
+  };
+  return (
+    <>
+      <button className="btn small" onClick={print}>Download Team Squads PDF</button>
+      {createPortal(
+        <div className="sq-area">
+          {teams.map((t) => {
+            const st = stats[t.id];
+            return (
+              <section className="sq-page" key={t.id}>
+                <header className="sq-head">
+                  {t.logo_url ? <img className="sq-logo" src={t.logo_url} alt="" /> : <div className="sq-logo sq-nologo">🏏</div>}
+                  <div>
+                    <div className="sq-event">ಮಾಣಿ ಟ್ರೋಫಿ 2027</div>
+                    <h1 className="sq-team">{t.team_name}</h1>
+                  </div>
+                  <div className="sq-badge">ತಂಡ<br /><b>{t.slot}</b></div>
+                </header>
+                <div className="sq-icon">
+                  <div className="sq-iconphoto">{t.icon_photo_url ? <img src={t.icon_photo_url} alt="" /> : <span>⭐</span>}</div>
+                  <div><small>⭐ ಐಕಾನ್ ಆಟಗಾರ</small><b>{t.icon_player || "—"}</b></div>
+                </div>
+                <div className="sq-grid">
+                  {Array.from({ length: SQUAD }, (_, i) => st.bought[i]).map((p, i) => (
+                    <div className="sq-card" key={p ? p.id : "e" + i}>
+                      <div className="sq-photo">{p && photoOf(p) && <img src={photoOf(p)} alt="" />}</div>
+                      <b>{p ? p.full_name : "—"}</b>
+                      <span>{p ? `${ROLE_EN[p.role] || ""} · ${p.sold_price} pts` : "ಆಟಗಾರ ಬಾಕಿ"}</span>
+                    </div>
+                  ))}
+                </div>
+                <footer className="sq-foot">
+                  <span>ಆಟಗಾರರು: <b>{st.count + 1}/{SQUAD + 1}</b></span>
+                  <span>ಖರ್ಚು: <b>{st.spent}</b></span>
+                  <span>ಉಳಿದ ಪಾಯಿಂಟ್ಸ್: <b>{st.left}</b></span>
+                </footer>
+              </section>
+            );
+          })}
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
+// make small copies of photos registered before this feature existed
+function PhotoTools({ players, reload }) {
+  const missing = players.filter((p) => !p.thumb_url && p.photo_url);
+  const [run, setRun] = useState(null);
+  const go = async () => {
+    setRun({ done: 0, fail: 0, total: missing.length, err: "" });
+    let done = 0, fail = 0, err = "";
+    for (const p of missing) {
+      try {
+        const blob = await (await fetch(p.photo_url)).blob();
+        const small = await makeThumb(new File([blob], "p", { type: blob.type }));
+        const key = `thumb-${p.id}.jpg`;
+        const up = await supabase.storage.from(PHOTO_BUCKET).upload(key, small, { contentType: "image/jpeg", cacheControl: CACHE_1Y, upsert: true });
+        if (up.error) throw up.error;
+        const url = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(key).data.publicUrl;
+        const { error } = await supabase.from("players").update({ thumb_url: url }).eq("id", p.id);
+        if (error) throw error;
+        done++;
+      } catch (e) { fail++; err = e.message || String(e); }
+      setRun({ done, fail, total: missing.length, err });
+    }
+    reload();
+  };
+  return (
+    <>
+      <h3 className="slots-title" style={{ marginTop: "1.6rem" }}>Photo data saver</h3>
+      <p className="sub">The public auction page uses a small copy (about 50 KB) of each photo, so visitors do not download 2 MB originals. New registrations get it automatically; the original stays for the PDF.</p>
+      {missing.length === 0
+        ? <div className="msg ok">All {players.length} players have a small photo. ✅</div>
+        : <button className="btn small" disabled={run && run.done + run.fail < run.total} onClick={go}>Create small photos for {missing.length} players</button>}
+      {run && <p className="sub" style={{ marginTop: ".6rem" }}>Done {run.done} / {run.total}{run.fail ? ` · failed ${run.fail} (${run.err})` : ""}</p>}
+    </>
   );
 }

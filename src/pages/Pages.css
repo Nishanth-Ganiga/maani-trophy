@@ -189,3 +189,42 @@ th { color: #FFD25A; }
 .aa-team span { font-size: .75rem; color: rgba(255,255,255,.75); }
 .aa-team em { font-style: normal; font-weight: 800; color: #FFD25A; }
 @media (max-width: 900px) { .aa-teams { grid-template-columns: repeat(2, 1fr); } }
+
+.aa-box { background: rgba(255,255,255,.05); border: 1px solid rgba(255,188,13,.35); border-radius: 14px; padding: .9rem; }
+.aa-form { display: grid; grid-template-columns: 2fr 2fr 90px auto; gap: .6rem; margin-top: .6rem; }
+.aa-form select, .aa-form input, .table-wrap select, .table-wrap td input[type=number] { font-family: inherit; font-size: .9rem; padding: .5rem .6rem; border-radius: 10px; border: 2px solid rgba(255,255,255,.25); background: #1c1010; color: #fff; min-width: 0; }
+@media (max-width: 800px) { .aa-form { grid-template-columns: 1fr 1fr; } }
+
+/* ---- Team squads PDF (printed from the Live Auction tab) ---- */
+.sq-area { display: none; }
+@media print {
+  body.print-teams #root { display: none !important; }
+  body.print-teams .sq-area { display: block; font-family: 'Poppins', 'Noto Sans Kannada', sans-serif; }
+  body.print-teams { background: #fff !important; }
+  .sq-page {
+    page-break-after: always; break-after: page; height: 275mm; box-sizing: border-box; display: flex; flex-direction: column; gap: 5mm;
+    padding: 9mm 10mm 7mm; color: #fff; border-radius: 8mm; overflow: hidden;
+    background: radial-gradient(circle at 80% 0%, #C4510B 0%, #0E1A3D 45%, #050913 100%);
+    border: 2.2mm solid #FFBC0D; outline: 0.6mm solid #FFE08A; outline-offset: -3.6mm;
+  }
+  .sq-page:last-child { page-break-after: auto; break-after: auto; }
+  .sq-head { display: flex; align-items: center; gap: 6mm; }
+  .sq-logo { width: 30mm; height: 30mm; object-fit: contain; background: #fff; border-radius: 5mm; padding: 1.5mm; border: 0.8mm solid #FFBC0D; }
+  .sq-nologo { display: flex; align-items: center; justify-content: center; font-size: 22pt; color: #111; }
+  .sq-event { font-size: 11pt; color: #FFD25A; font-weight: 700; }
+  .sq-team { margin: 0; font-size: 28pt; font-weight: 900; line-height: 1.2; }
+  .sq-badge { margin-left: auto; width: 24mm; height: 24mm; border-radius: 50%; background: #DA291C; border: 1.2mm solid #FFE08A; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 8pt; font-weight: 700; line-height: 1.1; text-align: center; }
+  .sq-badge b { font-size: 21pt; font-weight: 900; }
+  .sq-icon { display: flex; align-items: center; gap: 6mm; background: rgba(255,188,13,.18); border: 0.5mm solid #FFD25A; border-radius: 6mm; padding: 4mm 6mm; }
+  .sq-iconphoto { width: 40mm; height: 50mm; border-radius: 4mm; overflow: hidden; background: #000; border: 1mm solid #FFBC0D; display: flex; align-items: center; justify-content: center; font-size: 24pt; flex: none; }
+  .sq-iconphoto img { width: 100%; height: 100%; object-fit: contain; }
+  .sq-icon small { display: block; color: #FFD25A; font-weight: 700; font-size: 11pt; }
+  .sq-icon b { font-size: 24pt; font-weight: 900; line-height: 1.2; }
+  .sq-grid { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); gap: 4mm; min-height: 0; }
+  .sq-card { background: rgba(255,255,255,.1); border: 0.4mm solid rgba(255,210,90,.6); border-radius: 4mm; padding: 2.5mm; display: flex; flex-direction: column; align-items: center; gap: 1mm; text-align: center; min-height: 0; overflow: hidden; }
+  .sq-photo { flex: 1; min-height: 0; width: 100%; background: #000; border-radius: 2.5mm; overflow: hidden; }
+  .sq-photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .sq-card b { font-size: 10.5pt; font-weight: 800; line-height: 1.2; word-break: break-word; }
+  .sq-card span { font-size: 8.5pt; color: #FFD25A; font-weight: 700; }
+  .sq-foot { display: flex; justify-content: space-around; background: #FFBC0D; color: #111; border-radius: 4mm; padding: 2.5mm; font-size: 11pt; font-weight: 700; }
+}

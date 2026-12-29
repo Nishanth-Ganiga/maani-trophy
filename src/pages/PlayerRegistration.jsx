@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Navbar from "../components/Navbar";
 import { supabase } from "../lib/supabase";
 import { ROLES, JERSEY_SIZES, MAX_PHOTO_BYTES, MAX_ORIGINAL_BYTES, PHOTO_TYPES, PHOTO_BUCKET } from "../lib/options";
-import { compressImage } from "../lib/image";
+import { compressImage, makeThumb, CACHE_1Y } from "../lib/image";
 import { brandify } from "../lib/brand";
 import { NotConfigured, cleanPhone, validPhone } from "./Shared";
 import "./Pages.css";
@@ -12,6 +12,7 @@ const empty = { full_name: "", phone: "", role: "", jersey_name: "", jersey_size
 export default function PlayerRegistration() {
   const [f, setF] = useState(empty);
   const [photo, setPhoto] = useState(null);
+  const [thumb, setThumb] = useState(null);
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [prepping, setPrepping] = useState(false);
@@ -49,6 +50,8 @@ export default function PlayerRegistration() {
       // photos up to 2 MB are kept exactly as they are; only bigger ones are reduced (quality first, size last)
       const small = file.size <= MAX_PHOTO_BYTES ? file : await compressImage(file, MAX_PHOTO_BYTES);
       setPhoto(small);
+      setThumb(null);
+      makeThumb(small).then(setThumb).catch(() => {}); // small copy for the public auction page (best effort)
       setPreview(URL.createObjectURL(small));
     } catch {
       input.value = "";
@@ -75,24 +78,40 @@ export default function PlayerRegistration() {
 
     const ext = photo.type === "image/png" ? "png" : "jpg";
     const path = `${crypto.randomUUID()}.${ext}`;
-    const up = await supabase.storage.from(PHOTO_BUCKET).upload(path, photo, { contentType: photo.type });
+    const up = await supabase.storage.from(PHOTO_BUCKET).upload(path, photo, { contentType: photo.type, cacheControl: CACHE_1Y });
     if (up.error) {
       setBusy(false);
       return setStatus({ ok: false, text: "ಚಿತ್ರ ಅಪ್‌ಲೋಡ್ ವಿಫಲವಾಯಿತು. ದಯವಿಟ್ಟು ಮತ್ತೊಮ್ಮೆ ಪ್ರಯತ್ನಿಸಿ." });
     }
     const { data } = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path);
 
-    const { error } = await supabase.from("players").insert({
+    // small copy (about 50 KB) used by the public auction page; registration still works if it fails
+    let thumbPath = null, thumbUrl = null;
+    if (thumb) {
+      thumbPath = `thumb-${crypto.randomUUID()}.jpg`;
+      const t = await supabase.storage.from(PHOTO_BUCKET).upload(thumbPath, thumb, { contentType: "image/jpeg", cacheControl: CACHE_1Y });
+      if (t.error) thumbPath = null;
+      else thumbUrl = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(thumbPath).data.publicUrl;
+    }
+
+    const row = {
       full_name: f.full_name.trim(),
       phone: cleanPhone(f.phone),
       photo_url: data.publicUrl,
       role: f.role,
       jersey_name: f.jersey_name.trim(),
       jersey_size: f.jersey_size,
-    });
+    };
+    let { error } = await supabase.from("players").insert(thumbUrl ? { ...row, thumb_url: thumbUrl } : row);
+    if (error && thumbUrl && error.code !== "23505") {
+      // the thumb_url column may not exist yet - register without it
+      await supabase.storage.from(PHOTO_BUCKET).remove([thumbPath]);
+      thumbPath = null;
+      ({ error } = await supabase.from("players").insert(row));
+    }
     setBusy(false);
     if (error) {
-      await supabase.storage.from(PHOTO_BUCKET).remove([path]);
+      await supabase.storage.from(PHOTO_BUCKET).remove(thumbPath ? [path, thumbPath] : [path]);
       if (error.code === "23505") return showDuplicate();
       console.error("player insert failed", error);
       return setStatus({ ok: false, text: "ನೋಂದಣಿ ವಿಫಲವಾಯಿತು. ದಯವಿಟ್ಟು ಮತ್ತೊಮ್ಮೆ ಪ್ರಯತ್ನಿಸಿ.", detail: error.message });

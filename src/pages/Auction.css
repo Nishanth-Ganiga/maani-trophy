@@ -175,3 +175,9 @@
 .au-burst i { position: absolute; left: -.5vmin; top: -1vmin; width: 1.1vmin; height: 2.2vmin; border-radius: 2px; opacity: 0; animation: auburst 1.7s ease-out forwards; }
 @keyframes auburst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) rotate(260deg); } }
 @media (prefers-reduced-motion: reduce) { .au-player.shuffling, .au-player.landed .au-photo, .au-burst i { animation: none; } }
+
+.au-tools { align-self: flex-end; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.au-fsbtn { align-self: auto; }
+.au-soundbtn { background: rgba(255,255,255,.16); color: #fff; border: 2px solid rgba(255,255,255,.5); }
+.au-soundbtn.on { background: #28b45a; border-color: #28b45a; }
+.au-full-btns { display: flex; gap: .5rem; }

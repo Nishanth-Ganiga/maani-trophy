@@ -14,10 +14,12 @@ alter table public.players add column if not exists sold_team_id uuid references
 alter table public.players add column if not exists sold_price int;
 alter table public.players add column if not exists decided_at timestamptz;
 alter table public.players add column if not exists decided_round smallint;
+-- small copy of the photo for the public website (the original stays for the PDF)
+alter table public.players add column if not exists thumb_url text;
 
 -- Public visitors may only insert the registration columns (they can never set auction fields)
 revoke insert on public.players from anon, authenticated;
-grant insert (full_name, phone, photo_url, role, jersey_name, jersey_size) on public.players to anon, authenticated;
+grant insert (full_name, phone, photo_url, thumb_url, role, jersey_name, jersey_size) on public.players to anon, authenticated;
 
 -- 2. Live auction state (one row) -----------------------------------------
 create table if not exists public.auction_state (
@@ -49,7 +51,7 @@ create or replace function public.auction_is_admin() returns boolean
 -- The players list becomes public only from 3 Jan 2027, 7:00 AM IST (admins can always see it)
 create or replace view public.auction_players as
   select id, row_number() over (order by created_at) as no, full_name, photo_url, role,
-         auction_status, sold_team_id, sold_price, decided_at, decided_round
+         auction_status, sold_team_id, sold_price, decided_at, decided_round, thumb_url
   from public.players
   where now() >= timestamptz '2027-01-03 07:00:00+05:30' or public.auction_is_admin();
 create or replace view public.auction_teams as
@@ -193,13 +195,69 @@ begin
          current_team_id = null, draw_no = 0, updated_at = now() where id = 1;
 end $$;
 
+-- Shared checks: 100 points, at most 8 players, and 1 point kept for every player still to buy
+create or replace function public.auction_check_team(team uuid, price int, exclude_pid uuid) returns void
+  language plpgsql security definer set search_path = public as $$
+declare spent int; cnt int;
+begin
+  if price is null or price < 1 then raise exception 'Price must be at least 1'; end if;
+  if team is null then raise exception 'Choose a team'; end if;
+  select coalesce(sum(sold_price), 0), count(*) into spent, cnt from players
+    where sold_team_id = team and auction_status = 'sold' and (exclude_pid is null or id <> exclude_pid);
+  if cnt >= 8 then raise exception 'This team already has 8 players'; end if;
+  if 100 - spent - price < (8 - cnt - 1) then
+    raise exception 'Not enough points: the team would not be able to afford its remaining players (1 point each)';
+  end if;
+end $$;
+revoke all on function public.auction_check_team(uuid, int, uuid) from public, anon, authenticated;
+
+-- Correct an earlier sale: change the team and/or the price
+create or replace function public.auction_edit_sale(pid uuid, team uuid, price int) returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not auction_is_admin() then raise exception 'Not allowed'; end if;
+  if not exists (select 1 from players where id = pid and auction_status = 'sold') then raise exception 'This player is not sold'; end if;
+  perform auction_check_team(team, price, pid);
+  update players set sold_team_id = team, sold_price = price where id = pid;
+  update auction_state set updated_at = now() where id = 1;
+end $$;
+
+-- Give a player back to the draw (cancel a sale)
+create or replace function public.auction_return_to_pool(pid uuid) returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not auction_is_admin() then raise exception 'Not allowed'; end if;
+  update players set auction_status = case when decided_round = 1 then 'pending' else 'unsold' end,
+         sold_team_id = null, sold_price = null, decided_at = null, decided_round = null
+    where id = pid and auction_status = 'sold';
+  update auction_state set updated_at = now() where id = 1;
+end $$;
+
+-- Manually give a waiting / unsold player to a team (for example to fill a short squad at the end)
+create or replace function public.auction_assign(pid uuid, team uuid, price int) returns void
+  language plpgsql security definer set search_path = public as $$
+declare s auction_state;
+begin
+  if not auction_is_admin() then raise exception 'Not allowed'; end if;
+  select * into s from auction_state where id = 1 for update;
+  if s.current_player_id = pid then raise exception 'This player is being auctioned right now'; end if;
+  if not exists (select 1 from players where id = pid and auction_status in ('pending','unsold','unsold_final')) then
+    raise exception 'This player is not available (already sold or absent)';
+  end if;
+  perform auction_check_team(team, price, null);
+  update players set auction_status = 'sold', sold_team_id = team, sold_price = price,
+         decided_at = now(), decided_round = s.round where id = pid;
+  update auction_state set updated_at = now() where id = 1;
+end $$;
+
 do $$
 declare f text;
 begin
   foreach f in array array[
     'auction_set_status(text)','auction_start_round2()','auction_draw()','auction_bid(uuid)',
     'auction_clear_bid()','auction_sold()','auction_unsold()','auction_undo_last()',
-    'auction_set_absent(uuid,boolean)','auction_reset()','auction_is_admin()'] loop
+    'auction_set_absent(uuid,boolean)','auction_reset()','auction_is_admin()',
+    'auction_edit_sale(uuid,uuid,int)','auction_return_to_pool(uuid)','auction_assign(uuid,uuid,int)'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;

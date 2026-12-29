@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Navbar from "../components/Navbar";
 import { supabaseReady } from "../lib/supabase";
-import { useAuction, teamStats, ROLE_KN, POINTS, SQUAD, AUCTION_START, PLAYERS_VISIBLE, useNow } from "../lib/auction";
+import { useAuction, teamStats, ROLE_KN, POINTS, SQUAD, AUCTION_START, PLAYERS_VISIBLE, useNow, photoOf } from "../lib/auction";
 import { NotConfigured } from "./Shared";
+import { unlockAudio, playSold } from "../lib/sound";
 import "./Pages.css";
 import "./Auction.css";
 
@@ -30,7 +31,7 @@ function Countdown() {
 function PlayerCard({ p, children, shuffling, landed }) {
   return (
     <div className={"au-player" + (shuffling ? " shuffling" : "") + (landed ? " landed" : "")}>
-      <div className="au-photo">{p?.photo_url && <img src={p.photo_url} alt="" />}</div>
+      <div className="au-photo">{photoOf(p) && <img src={photoOf(p)} alt="" decoding="async" />}</div>
       <div className="au-pname">{p?.full_name}</div>
       <div className="au-prole">{ROLE_KN[p?.role] || ""}{p ? ` · #${p.no}` : ""}</div>
       {children}
@@ -56,6 +57,34 @@ export default function Auction() {
   );
   const last = decided[0];
 
+  // --- "SOLD" sound (only when the visitor has switched it on) ---
+  const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem("au-sound") === "1"; } catch { return false; } });
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    try { localStorage.setItem("au-sound", next ? "1" : "0"); } catch { /* ignore */ }
+    if (next) { unlockAudio(); playSold(); }
+  };
+  useEffect(() => {
+    if (!soundOn) return;
+    const unlock = () => unlockAudio();   // a remembered "on" still needs one tap after the page opens
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, [soundOn]);
+  const soldKey = last && last.auction_status === "sold" ? last.id + "|" + last.decided_at : null;
+  const prevSold = useRef(undefined);
+  useEffect(() => {
+    if (!loaded) return;
+    if (prevSold.current === undefined) { prevSold.current = soldKey; return; } // do not play for old sales when the page opens
+    if (soldKey && soldKey !== prevSold.current && soundOn) playSold();
+    prevSold.current = soldKey;
+  }, [soldKey, loaded, soundOn]);
+  const soundBtn = (
+    <button className={"au-fsbtn au-soundbtn" + (soundOn ? " on" : "")} onClick={toggleSound} aria-pressed={soundOn}>
+      {soundOn ? "🔊 ಧ್ವನಿ ಆನ್" : "🔇 ಧ್ವನಿ ಆಫ್"}
+    </button>
+  );
+
   // --- random draw reveal ---
   // The server picks the player instantly, but the page never shows that player until the reveal is over:
   // while `pending` is true we only show a spinning reel of OTHER players, then land on the picked one.
@@ -68,6 +97,7 @@ export default function Auction() {
     const others = pool.filter((p) => p.id !== state?.current_player_id);
     return others.length >= 3 ? others : players.filter((p) => p.id !== state?.current_player_id && p.auction_status !== "absent");
   })();
+  const deckRef = useRef([]); // a small fixed set of faces for the spinning reel (keeps data use low: they stay cached)
   const currentId = state?.current_player_id;
   const drawNo = state?.draw_no;
   useEffect(() => {
@@ -76,10 +106,13 @@ export default function Auction() {
     if (drawNo === revealed) return;
     if (state.round !== 1 || !currentId) { setRevealed(drawNo); return; } // round 2 is list order - nothing to shuffle
     let alive = true, t = null, delay = 70, lastId = null;
+    if (deckRef.current.length < 6) {
+      deckRef.current = [...candRef.current].sort(() => Math.random() - 0.5).slice(0, 10);
+    }
     setPhase("spin"); setSpinId(null);
     const tick = () => {
       if (!alive) return;
-      const list = candRef.current.filter((p) => p.id !== lastId);
+      const list = deckRef.current.filter((p) => p.id !== lastId && p.id !== currentId);
       if (list.length) { lastId = list[Math.floor(Math.random() * list.length)].id; setSpinId(lastId); }
       delay *= 1.1;
       if (delay < 540) t = setTimeout(tick, delay);
@@ -193,7 +226,10 @@ export default function Auction() {
 
         {live && (
           <section className="au-stage">
-            <button className="au-fsbtn" onClick={() => setFull(true)} aria-label="ಪೂರ್ಣ ಪರದೆ">⛶ ಪೂರ್ಣ ಪರದೆಯಲ್ಲಿ ನೋಡಿ</button>
+            <div className="au-tools">
+              {soundBtn}
+              <button className="au-fsbtn" onClick={() => setFull(true)} aria-label="ಪೂರ್ಣ ಪರದೆ">⛶ ಪೂರ್ಣ ಪರದೆಯಲ್ಲಿ ನೋಡಿ</button>
+            </div>
             {renderStage(false)}
           </section>
         )}
@@ -232,7 +268,7 @@ export default function Auction() {
                     </li>
                     {st.bought.map((p) => (
                       <li key={p.id}>
-                        <span className="au-mini">{p.photo_url && <img src={p.photo_url} alt="" />}</span>
+                        <span className="au-mini">{photoOf(p) && <img src={photoOf(p)} alt="" loading="lazy" decoding="async" />}</span>
                         <span>{p.full_name}</span><em>{p.sold_price}</em>
                       </li>
                     ))}
@@ -252,7 +288,7 @@ export default function Auction() {
           <ul className="au-log">
             {decided.map((p) => (
               <li key={p.id} className={p.auction_status === "sold" ? "" : "no"}>
-                <span className="au-mini">{p.photo_url && <img src={p.photo_url} alt="" />}</span>
+                <span className="au-mini">{photoOf(p) && <img src={photoOf(p)} alt="" loading="lazy" decoding="async" />}</span>
                 <span className="au-lname">{p.full_name}</span>
                 {p.auction_status === "sold"
                   ? <span className="au-lteam"><Logo t={teamById[p.sold_team_id]} size={22} /> {teamById[p.sold_team_id]?.team_name} · <b>{p.sold_price}</b></span>
@@ -295,7 +331,10 @@ export default function Auction() {
           <div className="au-full-top">
             <b>ಲೈವ್ ಹರಾಜು <span className="au-live">● LIVE</span></b>
             <span>ಮಾಣಿ ಟ್ರೋಫಿ 2027</span>
-            <button onClick={() => setFull(false)}>✕ ಮುಚ್ಚಿ</button>
+            <div className="au-full-btns">
+              <button onClick={toggleSound}>{soundOn ? "🔊" : "🔇"}</button>
+              <button onClick={() => setFull(false)}>✕ ಮುಚ್ಚಿ</button>
+            </div>
           </div>
           <div className="au-full-body">{renderStage(true)}</div>
         </div>

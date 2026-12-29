@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import { PHOTO_BUCKET, PHOTO_TYPES, MAX_PHOTO_BYTES } from "../lib/options";
 import { NotConfigured } from "./Shared";
 import AuctionAdmin from "./AuctionAdmin";
+import { resizeImage, CACHE_1Y } from "../lib/image";
 import "./Pages.css";
 
 const toCSV = (rows) => {
@@ -97,8 +98,11 @@ function TeamSlots({ teams, reload }) {
     (icon ? setRemoveIcon : setRemoveLogo)((r) => ({ ...r, [slot]: false }));
   };
   const upload = async (file, prefix, slot) => {
-    const key = `${prefix}-${slot}-${Date.now()}.${file.type === "image/png" ? "png" : "jpg"}`;
-    const up = await supabase.storage.from(PHOTO_BUCKET).upload(key, file, { contentType: file.type });
+    // shrink before uploading: logos/icon photos are shown to every visitor of the auction page
+    let small = file;
+    try { small = await resizeImage(file, prefix === "icon" ? 640 : 480, { type: file.type, quality: 0.85 }); } catch { /* keep the original */ }
+    const key = `${prefix}-${slot}-${Date.now()}.${small.type === "image/png" ? "png" : "jpg"}`;
+    const up = await supabase.storage.from(PHOTO_BUCKET).upload(key, small, { contentType: small.type, cacheControl: CACHE_1Y });
     if (up.error) return { error: up.error };
     return { url: supabase.storage.from(PHOTO_BUCKET).getPublicUrl(key).data.publicUrl };
   };
@@ -228,7 +232,8 @@ function Dashboard({ onLogout }) {
     if (!window.confirm(`Delete "${label}"? This cannot be undone.`)) return;
     const { error } = await supabase.from(table).delete().eq("id", row.id);
     if (error) return setErr("Delete failed: " + error.message);
-    if (row.photo_url) await supabase.storage.from(PHOTO_BUCKET).remove([row.photo_url.split("/").pop()]);
+    const files = [row.photo_url, row.thumb_url].filter(Boolean).map((u) => u.split("/").pop());
+    if (files.length) await supabase.storage.from(PHOTO_BUCKET).remove(files);
     load(); // reloads the lists, so the Players PDF no longer contains this record
   };
   const phoneCount = {};

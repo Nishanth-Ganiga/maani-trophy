@@ -69,3 +69,6 @@ export function teamStats(team, players) {
 export const nextBid = (state) => (state.current_team_id ? state.current_bid + 1 : BASE_PRICE);
 
 export const ROLE_KN = { wicketkeeper: "ವಿಕೆಟ್‌ಕೀಪರ್", batsman: "ಬ್ಯಾಟ್ಸ್‌ಮನ್", bowler: "ಬೌಲರ್", allrounder: "ಆಲ್‌ರೌಂಡರ್" };
+
+// the small copy if there is one (saves a lot of data), otherwise the original
+export const photoOf = (p) => p?.thumb_url || p?.photo_url;

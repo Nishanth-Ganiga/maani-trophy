@@ -31,3 +31,24 @@ export async function compressImage(file, maxBytes) {
   bitmap.close?.();
   throw new Error("too-large");
 }
+
+// Small copy for the public website (a 2 MB original would be downloaded by every viewer).
+// type: keep PNG for logos (transparency) or JPEG for photos.
+export async function resizeImage(file, maxSide = 640, { type = "image/jpeg", quality = 0.82 } = {}) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  if (type === "image/jpeg") { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h); }
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close?.();
+  const blob = await new Promise((r) => canvas.toBlob(r, type, quality));
+  if (!blob) throw new Error("resize-failed");
+  return new File([blob], type === "image/png" ? "image.png" : "image.jpg", { type });
+}
+export const makeThumb = (file) => resizeImage(file, 640, { type: "image/jpeg", quality: 0.82 });
+export const CACHE_1Y = "31536000"; // file names are unique, so browsers may keep them for a year
