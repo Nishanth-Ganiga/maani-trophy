@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Navbar from "../components/Navbar";
 import { supabaseReady } from "../lib/supabase";
-import { useAuction, teamStats, ROLE_KN, POINTS, SQUAD, AUCTION_START } from "../lib/auction";
+import { useAuction, teamStats, ROLE_KN, POINTS, SQUAD, AUCTION_START, PLAYERS_VISIBLE, useNow } from "../lib/auction";
 import { NotConfigured } from "./Shared";
 import "./Pages.css";
 import "./Auction.css";
@@ -40,6 +40,8 @@ function PlayerCard({ p, children, shuffling }) {
 
 export default function Auction() {
   const { state, players, teams, error, loaded } = useAuction();
+  const now = useNow();
+  const listsOpen = now >= PLAYERS_VISIBLE.getTime();
   const teamById = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t])), [teams]);
   const current = state?.current_player_id ? players.find((p) => p.id === state.current_player_id) : null;
   const holder = state?.current_team_id ? teamById[state.current_team_id] : null;
@@ -89,7 +91,7 @@ export default function Auction() {
       <div className="au-wrap">
         <div className="au-head">
           <h1>ಲೈವ್ ಹರಾಜು {live && <span className="au-live">● LIVE</span>}</h1>
-          <p>ಮಾಣಿ ಟ್ರೋಫಿ 2027 · ದರ್ಖಾಸ್ತ್ ಕಾಲೋನಿ ಗೆಳೆಯರ ಬಳಗ</p>
+          <p><b>ಮಾಣಿ ಟ್ರೋಫಿ 2027</b><br />ದರ್ಖಾಸ್ತ್ ಕಾಲೋನಿ ಗೆಳೆಯರ ಬಳಗ</p>
         </div>
 
         <NotConfigured />
@@ -136,7 +138,7 @@ export default function Auction() {
                     <small>ಕೊನೆಯ ಫಲಿತಾಂಶ</small>
                     <PlayerCard p={last}>
                       {last.auction_status === "sold" ? (
-                        <div className="au-sold">✅ ಮಾರಾಟ: {teamById[last.sold_team_id]?.team_name} · {last.sold_price} ಪಾಯಿಂಟ್ಸ್</div>
+                        <div className="au-sold"><span>✅ ಮಾರಾಟವಾಯಿತು</span><b><Logo t={teamById[last.sold_team_id]} size={26} /> {teamById[last.sold_team_id]?.team_name} · {last.sold_price} ಪಾಯಿಂಟ್ಸ್</b></div>
                       ) : <div className="au-unsold">❌ ಮಾರಾಟವಾಗಿಲ್ಲ</div>}
                     </PlayerCard>
                   </div>
@@ -193,6 +195,8 @@ export default function Auction() {
           </div>
         </section>
 
+        {listsOpen ? (
+          <>
         <section className="au-card">
           <h2>📜 ಮಾರಾಟದ ಪಟ್ಟಿ ({soldCount})</h2>
           {decided.length === 0 && <p className="au-sub">ಇನ್ನೂ ಯಾವುದೇ ಮಾರಾಟ ನಡೆದಿಲ್ಲ.</p>}
@@ -229,6 +233,13 @@ export default function Auction() {
             </details>
           )}
         </section>
+          </>
+        ) : (
+          <section className="au-card au-locked">
+            <h2>🔒 ಆಟಗಾರರ ಪಟ್ಟಿ</h2>
+            <p className="au-sub">ಹರಾಜಿನ ಆಟಗಾರರ ಪಟ್ಟಿ ಮತ್ತು ಫೋಟೋಗಳು <b>3 ಜನವರಿ 2027 ರಂದು ಬೆಳಿಗ್ಗೆ 7:00 ಗಂಟೆಯಿಂದ</b> ಈ ಪುಟದಲ್ಲಿ ಕಾಣಿಸಲಿವೆ.</p>
+          </section>
+        )}
       </div>
     </div>
   );

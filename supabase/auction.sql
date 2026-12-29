@@ -41,21 +41,23 @@ do $$ begin
   alter publication supabase_realtime add table public.auction_state;
 exception when others then null; end $$;
 
+create or replace function public.auction_is_admin() returns boolean
+  language sql security definer stable set search_path = public
+  as $$ select exists (select 1 from public.admins where user_id = auth.uid()) $$;
+
 -- 3. Public views (NO phone numbers, NO jersey details) -----------------------
+-- The players list becomes public only from 3 Jan 2027, 7:00 AM IST (admins can always see it)
 create or replace view public.auction_players as
   select id, row_number() over (order by created_at) as no, full_name, photo_url, role,
          auction_status, sold_team_id, sold_price, decided_at, decided_round
-  from public.players;
+  from public.players
+  where now() >= timestamptz '2027-01-03 07:00:00+05:30' or public.auction_is_admin();
 create or replace view public.auction_teams as
   select id, slot, team_name, logo_url, icon_player, icon_photo_url
   from public.teams where slot is not null;
 grant select on public.auction_players, public.auction_teams to anon, authenticated;
 
 -- 4. Admin-only actions -------------------------------------------------
-create or replace function public.auction_is_admin() returns boolean
-  language sql security definer stable set search_path = public
-  as $$ select exists (select 1 from public.admins where user_id = auth.uid()) $$;
-
 create or replace function public.auction_set_status(new_status text) returns void
   language plpgsql security definer set search_path = public as $$
 begin

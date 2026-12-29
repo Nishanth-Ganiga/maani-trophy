@@ -2,11 +2,12 @@
 .au-wrap { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.2rem; }
 .au-head { text-align: center; }
 .au-head h1 { font-size: 2.2rem; font-weight: 900; color: #FFD25A; }
-.au-head p { color: rgba(255,255,255,.75); margin-top: .2rem; }
+.au-head p { color: rgba(255,255,255,.8); margin-top: .3rem; line-height: 1.6; }
+.au-head p b { color: #fff; }
 .au-live { display: inline-block; font-size: .8rem; vertical-align: middle; background: #DA291C; color: #fff; border-radius: 20px; padding: .2rem .7rem; margin-left: .4rem; animation: aublink 1.4s infinite; }
 @keyframes aublink { 50% { opacity: .45; } }
-.au-rules { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
-.au-rules span { background: rgba(255,188,13,.14); border: 1px solid rgba(255,188,13,.6); border-radius: 30px; padding: .45rem 1rem; font-size: .9rem; }
+.au-rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.au-rules span { background: rgba(255,188,13,.14); border: 1px solid rgba(255,188,13,.6); border-radius: 16px; padding: .6rem .8rem; font-size: .92rem; text-align: center; display: block; line-height: 1.5; }
 .au-rules b { color: #FFD25A; }
 .au-banner, .au-card, .au-stage { background: rgba(8,12,28,.78); border: 1px solid rgba(255,188,13,.35); border-radius: 22px; padding: 1.4rem; }
 .au-banner { text-align: center; }
@@ -20,8 +21,8 @@
 .au-stage { display: flex; flex-direction: column; align-items: center; gap: .8rem; }
 .au-round { background: rgba(255,255,255,.1); border-radius: 30px; padding: .35rem 1rem; font-weight: 700; font-size: .9rem; text-align: center; }
 .au-player { display: flex; flex-direction: column; align-items: center; gap: .4rem; width: 100%; }
-.au-photo { width: min(320px, 78vw); aspect-ratio: 3 / 4; border-radius: 22px; overflow: hidden; border: 4px solid #FFBC0D; background: #111; box-shadow: 0 18px 40px rgba(0,0,0,.5); }
-.au-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.au-photo { width: min(340px, 78vw); aspect-ratio: 4 / 5; border-radius: 22px; overflow: hidden; border: 4px solid #FFBC0D; background: #111; box-shadow: 0 18px 40px rgba(0,0,0,.5); }
+.au-photo img { width: 100%; height: 100%; object-fit: contain; display: block; background: #0b0f1f; }
 .au-pname { font-size: 2rem; font-weight: 900; text-align: center; line-height: 1.2; }
 .au-prole { color: #FFD25A; font-weight: 700; }
 .au-player.shuffling .au-photo { animation: aushake .12s infinite; border-color: #fff; }
@@ -34,9 +35,11 @@
 .au-holder { display: flex; align-items: center; gap: .6rem; font-size: 1.25rem; font-weight: 800; }
 .au-wait { text-align: center; width: 100%; }
 .au-last small { color: rgba(255,255,255,.6); display: block; margin-bottom: .3rem; }
-.au-last .au-photo { width: min(200px, 55vw); }
+.au-last .au-photo { width: min(220px, 60vw); }
+.au-locked { text-align: center; }
 .au-last .au-pname { font-size: 1.4rem; }
-.au-sold { color: #5BE38E; font-weight: 800; font-size: 1.1rem; text-align: center; }
+.au-sold { color: #5BE38E; font-weight: 800; font-size: 1.05rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+.au-sold b { display: inline-flex; align-items: center; gap: .5rem; justify-content: center; text-align: left; margin-bottom: .6rem; background: rgba(40,180,90,.18); border: 1px solid #28b45a; border-radius: 30px; padding: .3rem .9rem; color: #fff; }
 .au-unsold { color: #ff8a80; font-weight: 800; }
 
 .au-logo { border-radius: 10px; object-fit: contain; background: #fff; flex: none; }
@@ -51,7 +54,7 @@
 .au-tinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .au-tinfo b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .au-tinfo small, .au-pts small { color: rgba(255,255,255,.65); }
-.au-pts { display: flex; flex-direction: column; align-items: center; background: rgba(255,188,13,.18); border-radius: 12px; padding: .2rem .6rem; }
+.au-pts { min-width: 78px; display: flex; flex-direction: column; align-items: center; background: rgba(255,188,13,.18); border-radius: 12px; padding: .2rem .6rem; }
 .au-pts b { font-family: 'Poppins', sans-serif; font-size: 1.4rem; color: #FFD25A; line-height: 1.1; }
 .au-squad { list-style: none; margin-top: .6rem; display: flex; flex-direction: column; gap: .4rem; }
 .au-squad li, .au-log li { display: flex; align-items: center; gap: .6rem; }
@@ -71,9 +74,21 @@
 .au-pool li.now { background: #FFBC0D; color: #111; font-weight: 800; }
 
 @media (max-width: 700px) {
+  .au-rules { grid-template-columns: 1fr; }
+  .au-rules span { padding: .5rem .8rem; }
   .au-teams { grid-template-columns: 1fr; }
   .au-pname { font-size: 1.6rem; }
   .au-head h1 { font-size: 1.7rem; }
   .au-page { padding-top: 112px; }
   .au-count div { min-width: 58px; }
+}
+
+@media (min-width: 900px) {
+  .au-stage > .au-player { display: grid; grid-template-columns: 340px 1fr; column-gap: 3rem; align-content: center; justify-items: start; text-align: left; }
+  .au-stage > .au-player .au-photo { grid-column: 1; grid-row: 1 / span 6; width: 340px; }
+  .au-stage > .au-player > :not(.au-photo) { grid-column: 2; }
+  .au-stage > .au-player .au-pname { font-size: 2.8rem; text-align: left; }
+  .au-stage > .au-player .au-bid { margin-top: 1rem; padding: .7rem 3rem; }
+  .au-stage > .au-player .au-bid b { font-size: 5rem; }
+  .au-stage > .au-player .au-holder { margin-top: .6rem; font-size: 1.5rem; }
 }

@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 const links = [
   { label: 'ಮುಖಪುಟ', href: '#/' },
   { label: 'ಆಟಗಾರ ನೋಂದಣಿ', href: '#/player' },
-  { label: 'ಲೈವ್ ಹರಾಜು 🔴', href: '#/auction' },
+  { label: 'ಲೈವ್ ಹರಾಜು', href: '#/auction', live: true },
 ];
 
 const Navbar = () => {
@@ -30,7 +30,7 @@ const Navbar = () => {
       <ul className="nav-links">
         {links.map((l) => (
           <motion.li key={l.href} variants={item} whileHover={{ y: -3 }} className="nav-item">
-            <a href={l.href}>{l.label}</a>
+            <a href={l.href}>{l.label}{l.live && <i className="nav-live" />}</a>
             <span className="nav-underline" />
           </motion.li>
         ))}

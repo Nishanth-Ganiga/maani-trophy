@@ -4,7 +4,15 @@ import { supabase } from "./supabase";
 export const POINTS = 100;        // points per team
 export const SQUAD = 8;           // players bought in the auction (+1 icon player = 9)
 export const BASE_PRICE = 1;
+// the players list is shown to the public only from this moment (also enforced in the database)
+export const PLAYERS_VISIBLE = new Date("2027-01-03T07:00:00+05:30");
 export const AUCTION_START = new Date("2027-01-03T09:30:00+05:30");
+
+export function useNow(ms = 30000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id); }, [ms]);
+  return now;
+}
 
 // Loads the public auction data and keeps it live (realtime + a light poll as a safety net).
 export function useAuction() {
