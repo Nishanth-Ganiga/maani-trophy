@@ -3,6 +3,7 @@ import Navbar from "../components/Navbar";
 import { supabaseReady } from "../lib/supabase";
 import { useAuction, teamStats, ROLE_KN, POINTS, SQUAD, AUCTION_START, PLAYERS_VISIBLE, useNow, photoOf } from "../lib/auction";
 import { NotConfigured } from "./Shared";
+import { Highlights, FinalSquads } from "./AuctionFinal";
 import { unlockAudio, playSold } from "../lib/sound";
 import "./Pages.css";
 import "./Auction.css";
@@ -45,6 +46,7 @@ export default function Auction() {
   const listsOpen = now >= PLAYERS_VISIBLE.getTime() || (!!state && state.status !== "not_started"); // opens at 7 AM on 3 Jan, or as soon as the auction is started
   const teamById = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t])), [teams]);
   const current = state?.current_player_id ? players.find((p) => p.id === state.current_player_id) : null;
+  const ended = listsOpen && state?.status === "ended" && players.some((p) => p.auction_status === "sold");
   const holder = state?.current_team_id ? teamById[state.current_team_id] : null;
   const live = (state?.status || "not_started") === "live";
   const onBreak = state?.status === "break";
@@ -268,6 +270,9 @@ export default function Auction() {
           </section>
         )}
 
+        {ended && (<><Highlights teams={teams} players={players} /><FinalSquads teams={teams} players={players} /></>)}
+
+        {!ended && (
         <section className="au-card">
           <h2>🏏 ತಂಡಗಳು</h2>
           {teams.length === 0 && <p className="au-sub">ತಂಡಗಳ ಮಾಹಿತಿ ಶೀಘ್ರದಲ್ಲೇ…</p>}
@@ -303,6 +308,7 @@ export default function Auction() {
             })}
           </div>
         </section>
+        )}
 
         {listsOpen ? (
           <>

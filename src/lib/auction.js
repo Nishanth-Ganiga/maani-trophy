@@ -74,3 +74,25 @@ export const ROLE_KN = { wicketkeeper: "ವಿಕೆಟ್‌ಕೀಪರ್", b
 
 // the small copy if there is one (saves a lot of data), otherwise the original
 export const photoOf = (p) => p?.thumb_url || p?.photo_url;
+
+// Fun end-of-auction facts (all derived from the sold players)
+export function computeHighlights(teams, players) {
+  const sold = players.filter((p) => p.auction_status === "sold" && p.sold_price);
+  if (!sold.length) return null;
+  const max = Math.max(...sold.map((p) => p.sold_price));
+  const min = Math.min(...sold.map((p) => p.sold_price));
+  const st = teams.map((t) => ({ t, ...teamStats(t, players) }));
+  const spentMax = Math.max(...st.map((x) => x.spent));
+  const leftMax = Math.max(...st.map((x) => x.left));
+  const total = sold.reduce((a, p) => a + p.sold_price, 0);
+  return {
+    priciest: { price: max, players: sold.filter((p) => p.sold_price === max) },
+    cheapest: { price: min, players: sold.filter((p) => p.sold_price === min) },
+    spender: { spent: spentMax, teams: st.filter((x) => x.spent === spentMax).map((x) => x.t) },
+    saver: { left: leftMax, teams: st.filter((x) => x.left === leftMax).map((x) => x.t) },
+    totals: {
+      sold: sold.length, spent: total, avg: Math.round((total / sold.length) * 10) / 10,
+      unsold: players.filter((p) => p.auction_status === "unsold_final" || p.auction_status === "unsold").length,
+    },
+  };
+}

@@ -159,7 +159,7 @@ export default function AuctionAdmin() {
           </>
         )}
         {st === "live" && state.round === 1 && roundOver && !current && <button className="btn small" disabled={busy} onClick={() => call("auction_start_round2", {}, "Round 2 started.")}>➡ Start round 2 (unsold players)</button>}
-        {st === "live" && !current && roundOver && state.round === 2 && <button className="btn small" disabled={busy} onClick={() => call("auction_set_status", { new_status: "ended" }, "Auction ended.")}>🏁 End auction</button>}
+        {st === "live" && !current && (roundOver || state.round === 2) && <button className="btn small" disabled={busy} onClick={() => { if (roundOver || window.confirm("Players are still waiting in the pool. End the auction anyway? (Start/resume brings it back.)")) call("auction_set_status", { new_status: "ended" }, "Auction ended."); }}>🏁 End auction</button>}
         <button className="btn small ghost" disabled={busy} onClick={() => call("auction_undo_last", {}, "Last decision undone - the player is current again.")}>↶ Undo last Sold/Unsold</button>
         <button className="btn small ghost" onClick={results}>Download results CSV</button>
         <button className="btn small ghost" disabled={busy} onClick={backup}>💾 Full backup (JSON)</button>
