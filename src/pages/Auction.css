@@ -190,3 +190,75 @@
 .au-fullbreak { text-align: center; }
 .au-fullbreak b { display: block; font-size: clamp(3rem, 14vmin, 12rem); color: #FFD25A; line-height: 1.1; }
 .au-fullbreak p { font-size: clamp(1.4rem, 5vmin, 4rem); margin-top: 2vmin; font-weight: 700; }
+
+/* ======== final polish ======== */
+html { scroll-behavior: smooth; }
+.au-page :focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 8px; }
+.au-card h2 { display: flex; align-items: center; gap: .5rem; padding-bottom: .6rem; margin-bottom: .9rem; border-bottom: 2px solid transparent; border-image: linear-gradient(90deg, #FFBC0D, rgba(255,188,13,0)) 1; }
+.au-banner h2 { margin-bottom: .4rem; }
+
+/* loading skeleton */
+.au-skel { display: grid; gap: .8rem; }
+.au-skel i { height: 90px; border-radius: 20px; background: linear-gradient(100deg, rgba(255,255,255,.06) 30%, rgba(255,255,255,.16) 50%, rgba(255,255,255,.06) 70%); background-size: 200% 100%; animation: auskel 1.3s linear infinite; }
+.au-skel i:first-child { height: 260px; }
+@keyframes auskel { to { background-position: -200% 0; } }
+
+/* progress strip */
+.au-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; background: rgba(26,12,5,.72); border: 1px solid rgba(255,188,13,.45); border-radius: 20px; padding: .9rem; }
+.au-stats > div:not(.au-progress) { display: flex; flex-direction: column; align-items: center; gap: .1rem; }
+.au-stats b { font-family: 'Poppins', sans-serif; font-size: 1.9rem; line-height: 1.1; color: #FFD25A; }
+.au-stats span { font-size: .8rem; color: rgba(255,255,255,.8); font-weight: 700; text-align: center; }
+.au-progress { grid-column: 1 / -1; height: 10px; border-radius: 10px; background: rgba(255,255,255,.14); overflow: hidden; }
+.au-progress i { display: block; height: 100%; border-radius: 10px; background: linear-gradient(90deg, #FFBC0D, #ff7a1a); transition: width .6s ease; }
+
+/* teams */
+.au-team summary { position: relative; padding-right: .2rem; }
+.au-team summary::after { content: "▾"; position: absolute; right: .1rem; bottom: -.15rem; font-size: .8rem; color: #FFD25A; transition: transform .2s; }
+.au-team[open] summary::after { transform: rotate(180deg); }
+.au-tinfo b { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; white-space: normal; }
+.au-hot { font-style: normal; font-size: .68rem; font-weight: 800; background: #DA291C; color: #fff; border-radius: 20px; padding: .1rem .5rem; animation: aublink 1.4s infinite; }
+.au-team { transition: border-color .25s, box-shadow .25s; }
+
+/* sold list */
+.au-log li { display: flex; align-items: center; gap: .7rem; padding: .35rem .2rem .55rem; }
+.au-log li.first { background: rgba(255,188,13,.12); border-radius: 14px; padding: .5rem .6rem; border-bottom: none; }
+.au-lmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.au-lmain b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-lmain small { display: inline-flex; align-items: center; gap: .35rem; color: rgba(255,255,255,.75); font-size: .8rem; }
+.au-lmain .au-logo { padding: 1px; border-width: 1px; border-radius: 5px; }
+.au-price { flex: none; min-width: 2.6rem; text-align: center; font-family: 'Poppins', sans-serif; font-weight: 800; font-size: 1.15rem; background: #FFBC0D; color: #1a0c05; border-radius: 12px; padding: .15rem .6rem; }
+.au-price.none { background: rgba(255,255,255,.12); color: rgba(255,255,255,.6); }
+.au-log li.no .au-lmain small { color: #ff9b92; }
+
+/* bid number pops when it changes */
+.au-bidnum { display: inline-block; animation: aubidpop .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes aubidpop { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
+
+/* collapsible lists */
+.au-sum { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.au-sum::-webkit-details-marker { display: none; }
+.au-sum::after { content: "▾"; color: #FFD25A; transition: transform .2s; }
+details[open] > .au-sum::after { transform: rotate(180deg); }
+.au-card details + details { border-top: 1px dashed rgba(255,188,13,.35); margin-top: .4rem; padding-top: .3rem; }
+.au-card .au-how { margin-top: .8rem; }
+
+/* sticky mini live bar (phones: shows while you scroll the teams) */
+.au-livebar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(.7rem, env(safe-area-inset-bottom)); z-index: 900; width: min(560px, calc(100vw - 1.2rem)); display: flex; align-items: center; gap: .7rem; text-align: left; font-family: inherit; color: #fff; cursor: pointer;
+  background: rgba(26,12,5,.95); border: 2px solid #FFBC0D; border-radius: 22px; padding: .5rem .8rem; box-shadow: 0 14px 34px rgba(0,0,0,.6); animation: auslideup .3s ease-out; }
+@keyframes auslideup { from { transform: translate(-50%, 30px); opacity: 0; } }
+.au-livebar .au-mini { width: 44px; height: 44px; border: 2px solid #FFBC0D; }
+.au-lb-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.au-lb-name small { color: #FFD25A; font-weight: 700; font-size: .7rem; }
+.au-lb-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; }
+.au-lb-bid { display: flex; flex-direction: column; align-items: center; background: #FFBC0D; color: #1a0c05; border-radius: 14px; padding: .15rem .8rem; min-width: 76px; }
+.au-lb-bid b { font-family: 'Poppins', sans-serif; font-size: 1.7rem; line-height: 1.1; }
+.au-lb-bid small { font-weight: 800; font-size: .65rem; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-wrap { padding-bottom: 5.5rem; }
+
+@media (max-width: 700px) {
+  .au-stats b { font-size: 1.6rem; }
+  .au-card, .au-banner, .au-stage { padding: 1.1rem; border-radius: 20px; }
+  .au-tools { width: 100%; justify-content: stretch; }
+  .au-tools .au-fsbtn { flex: 1; padding: .6rem .6rem; font-size: .85rem; }
+}
+@media (prefers-reduced-motion: reduce) { .au-skel i, .au-hot, .au-livebar, .au-bidnum { animation: none; } html { scroll-behavior: auto; } }

@@ -208,7 +208,8 @@ export default function AuctionAdmin() {
         </div>
       )}
 
-      <h3 className="slots-title" style={{ marginTop: "1.6rem" }}>Teams ({POINTS} points each)</h3>
+      <details className="aa-sec" open>
+        <summary>📊 Teams overview ({POINTS} points each)</summary>
       <div className="table-wrap">
         <table>
           <thead><tr><th>#</th><th>Team</th><th>Icon player</th><th>Points left</th><th>Players</th><th>Bought</th></tr></thead>
@@ -226,18 +227,27 @@ export default function AuctionAdmin() {
           </tbody>
         </table>
       </div>
+      </details>
 
-      <h3 className="slots-title" style={{ marginTop: "1.6rem" }}>Fix a sale / fill a short squad</h3>
+      <details className="aa-sec">
+        <summary>🛠 Fix a sale / fill a short squad</summary>
       <ManualAssign players={players} teams={teams} stats={stats} state={state} busy={busy} call={call} />
       <SalesEditor players={players} teams={teams} busy={busy} call={call} />
+      </details>
 
-      <h3 className="slots-title" style={{ marginTop: "1.6rem" }}>Team squads PDF</h3>
+      <details className="aa-sec">
+        <summary>📄 Team squads PDF</summary>
       <p className="sub">One page per team: logo, icon player and the players bought, with prices. Works at any time, best after the auction.</p>
       <SquadsPdf teams={teams} stats={stats} />
+      </details>
 
-      <PhotoTools players={players} reload={reload} />
+      <details className="aa-sec">
+        <summary>🖼 Photo data saver</summary>
+        <PhotoTools players={players} reload={reload} />
+      </details>
 
-      <h3 className="slots-title" style={{ marginTop: "1.6rem" }}>Mark players absent</h3>
+      <details className="aa-sec">
+        <summary>🙋 Mark players absent</summary>
       <p className="sub">Absent players are never drawn. Do this before the auction starts, for anyone who will not be there.</p>
       <div className="table-wrap" style={{ maxHeight: 360, overflowY: "auto" }}>
         <table>
@@ -257,8 +267,9 @@ export default function AuctionAdmin() {
           </tbody>
         </table>
       </div>
+      </details>
 
-      <button className="btn small danger" style={{ marginTop: "1.4rem" }} disabled={busy} onClick={reset}>Reset whole auction (practice only)</button>
+      <div className="aa-danger"><span>Danger zone</span><button className="btn small danger" disabled={busy} onClick={reset}>Reset whole auction (practice only)</button></div>
     </div>
   );
 }
@@ -408,7 +419,6 @@ function PhotoTools({ players, reload }) {
   };
   return (
     <>
-      <h3 className="slots-title" style={{ marginTop: "1.6rem" }}>Photo data saver</h3>
       <p className="sub">The public auction page uses a small copy (about 50 KB) of each photo, so visitors do not download 2 MB originals. New registrations get it automatically; the original stays for the PDF.</p>
       {missing.length === 0
         ? <div className="msg ok">All {players.length} players have a small photo. ✅</div>

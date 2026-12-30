@@ -171,7 +171,7 @@ export default function Auction() {
               <PlayerCard p={current}>
                 <div className="au-bid">
                   <span>ಪ್ರಸ್ತುತ ಬಿಡ್</span>
-                  <b>{holder ? state.current_bid : "—"}</b>
+                  <b key={state.current_bid} className="au-bidnum">{holder ? state.current_bid : "—"}</b>
                   <small>ಮೂಲ ಬೆಲೆ 1</small>
                 </div>
                 <div className="au-holder">
@@ -196,6 +196,18 @@ export default function Auction() {
     </>
   );
 
+  // when the live card scrolls out of view (e.g. someone browsing the teams), keep a small live bar at the bottom
+  const stageRef = useRef(null);
+  const [stageSeen, setStageSeen] = useState(true);
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setStageSeen(e.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [live]);
+  const barPlayer = !pending && current ? current : null;
+
   return (
     <div className="page au-page">
       <Navbar />
@@ -206,6 +218,7 @@ export default function Auction() {
         </div>
 
         <NotConfigured />
+        {!loaded && <div className="au-skel" aria-hidden="true"><i /><i /><i /></div>}
         {supabaseReady && error && (
           <div className="msg err">ಹರಾಜಿನ ಮಾಹಿತಿ ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</div>
         )}
@@ -237,7 +250,7 @@ export default function Auction() {
         ))}
 
         {live && (
-          <section className="au-stage">
+          <section className="au-stage" ref={stageRef}>
             <div className="au-tools">
               {soundBtn}
               <button className="au-fsbtn" onClick={() => setFull(true)} aria-label="ಪೂರ್ಣ ಪರದೆ">⛶ ಪೂರ್ಣ ಪರದೆಯಲ್ಲಿ ನೋಡಿ</button>
@@ -246,16 +259,14 @@ export default function Auction() {
           </section>
         )}
 
-        <section className="au-card">
-          <h2>🎲 ಡ್ರಾ ಹೇಗೆ ನಡೆಯುತ್ತದೆ?</h2>
-          <ol className="au-how">
-            <li>ಡ್ರಾದಲ್ಲಿ ಉಳಿದಿರುವ ಎಲ್ಲಾ ಆಟಗಾರರ ಹೆಸರುಗಳು ಈ ಪುಟದಲ್ಲಿ ಎಲ್ಲರಿಗೂ ಕಾಣುತ್ತವೆ.</li>
-            <li>ನಿರ್ವಾಹಕರು ಒಂದು ಬಟನ್ ಒತ್ತಿದಾಗ ಸಿಸ್ಟಮ್ ತಾನಾಗಿಯೇ ಒಬ್ಬ ಆಟಗಾರನನ್ನು ಯಾದೃಚ್ಛಿಕವಾಗಿ ಆರಿಸುತ್ತದೆ — ಯಾರನ್ನು ಆರಿಸಬೇಕೆಂದು ಯಾರೂ ನಿರ್ಧರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.</li>
-            <li>ಆಟಗಾರರ ಫೋಟೋಗಳು ವೇಗವಾಗಿ ಬದಲಾಗಿ, ನಿಧಾನವಾಗಿ ನಿಂತಾಗ ಆರಿಸಿದ ಆಟಗಾರ ಕಾಣುತ್ತಾರೆ.</li>
-            <li>ಆರಿಸಿದ ಆಟಗಾರ ಡ್ರಾ ಪಟ್ಟಿಯಿಂದ ಹೊರಹೋಗುತ್ತಾರೆ. ಎಲ್ಲರಿಗೂ ಸಮಾನ ಅವಕಾಶ.</li>
-            <li>ಮಾರಾಟವಾಗದ ಆಟಗಾರರು 2ನೇ ಸುತ್ತಿನಲ್ಲಿ ಪಟ್ಟಿಯ ಕ್ರಮದಲ್ಲಿ ಮತ್ತೆ ಮೂಲ ಬೆಲೆ 1 ರಿಂದ ಬರುತ್ತಾರೆ.</li>
-          </ol>
-        </section>
+        {listsOpen && players.length > 0 && state?.status !== "not_started" && (
+          <section className="au-stats">
+            <div><b>{soldCount}</b><span>ಮಾರಾಟವಾದವರು</span></div>
+            <div><b>{pool.length + (state?.round === 2 ? unsoldR1.length : 0)}</b><span>ಉಳಿದಿರುವವರು</span></div>
+            <div><b>{unsoldR1.length + unsoldFinal.length}</b><span>ಮಾರಾಟವಾಗದವರು</span></div>
+            <div className="au-progress" aria-hidden="true"><i style={{ width: Math.round(((soldCount + unsoldFinal.length) / Math.max(1, players.filter((p) => p.auction_status !== "absent").length)) * 100) + "%" }} /></div>
+          </section>
+        )}
 
         <section className="au-card">
           <h2>🏏 ತಂಡಗಳು</h2>
@@ -268,7 +279,7 @@ export default function Auction() {
                   <summary>
                     <Logo t={t} />
                     <div className="au-tinfo">
-                      <b>{t.team_name}</b>
+                      <b>{t.team_name}{holder?.id === t.id && <em className="au-hot">🔥 ಅತ್ಯಧಿಕ ಬಿಡ್</em>}</b>
                       <small>{st.count}/{SQUAD} ಆಟಗಾರರು</small>
                       <small className="au-max">{st.need <= 0 ? "ತಂಡ ಪೂರ್ಣ ✅" : `ಗರಿಷ್ಠ ಬಿಡ್: ${st.maxBid}`}</small>
                     </div>
@@ -299,13 +310,16 @@ export default function Auction() {
           <h2>📜 ಮಾರಾಟದ ಪಟ್ಟಿ ({soldCount})</h2>
           {decided.length === 0 && <p className="au-sub">ಇನ್ನೂ ಯಾವುದೇ ಮಾರಾಟ ನಡೆದಿಲ್ಲ.</p>}
           <ul className="au-log">
-            {decided.map((p) => (
-              <li key={p.id} className={p.auction_status === "sold" ? "" : "no"}>
+            {decided.map((p, i) => (
+              <li key={p.id} className={(p.auction_status === "sold" ? "" : "no ") + (i === 0 ? "first" : "")}>
                 <span className="au-mini">{photoOf(p) && <img src={photoOf(p)} alt="" loading="lazy" decoding="async" />}</span>
-                <span className="au-lname">{p.full_name}</span>
-                {p.auction_status === "sold"
-                  ? <span className="au-lteam"><Logo t={teamById[p.sold_team_id]} size={22} /> {teamById[p.sold_team_id]?.team_name} · <b>{p.sold_price}</b></span>
-                  : <span className="au-lteam">{p.auction_status === "unsold" ? "ಮಾರಾಟವಾಗಿಲ್ಲ (2ನೇ ಸುತ್ತಿಗೆ)" : "ಮಾರಾಟವಾಗಿಲ್ಲ"}</span>}
+                <div className="au-lmain">
+                  <b>{p.full_name}</b>
+                  {p.auction_status === "sold"
+                    ? <small><Logo t={teamById[p.sold_team_id]} size={18} /> {teamById[p.sold_team_id]?.team_name}</small>
+                    : <small>{p.auction_status === "unsold" ? "ಮಾರಾಟವಾಗಿಲ್ಲ · 2ನೇ ಸುತ್ತಿಗೆ" : "ಮಾರಾಟವಾಗಿಲ್ಲ"}</small>}
+                </div>
+                {p.auction_status === "sold" ? <span className="au-price">{p.sold_price}</span> : <span className="au-price none">—</span>}
               </li>
             ))}
           </ul>
@@ -338,7 +352,28 @@ export default function Auction() {
             <p className="au-sub">ಹರಾಜಿನ ಆಟಗಾರರ ಪಟ್ಟಿ ಮತ್ತು ಫೋಟೋಗಳು <b>3 ಜನವರಿ 2027 ರಂದು ಬೆಳಿಗ್ಗೆ 7:00 ಗಂಟೆಯಿಂದ</b> ಈ ಪುಟದಲ್ಲಿ ಕಾಣಿಸಲಿವೆ.</p>
           </section>
         )}
+
+        <section className="au-card">
+          <details>
+            <summary className="au-sum">🎲 ಡ್ರಾ ಹೇಗೆ ನಡೆಯುತ್ತದೆ?</summary>
+          <ol className="au-how">
+            <li>ಡ್ರಾದಲ್ಲಿ ಉಳಿದಿರುವ ಎಲ್ಲಾ ಆಟಗಾರರ ಹೆಸರುಗಳು ಈ ಪುಟದಲ್ಲಿ ಎಲ್ಲರಿಗೂ ಕಾಣುತ್ತವೆ.</li>
+            <li>ನಿರ್ವಾಹಕರು ಒಂದು ಬಟನ್ ಒತ್ತಿದಾಗ ಸಿಸ್ಟಮ್ ತಾನಾಗಿಯೇ ಒಬ್ಬ ಆಟಗಾರನನ್ನು ಯಾದೃಚ್ಛಿಕವಾಗಿ ಆರಿಸುತ್ತದೆ — ಯಾರನ್ನು ಆರಿಸಬೇಕೆಂದು ಯಾರೂ ನಿರ್ಧರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.</li>
+            <li>ಆಟಗಾರರ ಫೋಟೋಗಳು ವೇಗವಾಗಿ ಬದಲಾಗಿ, ನಿಧಾನವಾಗಿ ನಿಂತಾಗ ಆರಿಸಿದ ಆಟಗಾರ ಕಾಣುತ್ತಾರೆ.</li>
+            <li>ಆರಿಸಿದ ಆಟಗಾರ ಡ್ರಾ ಪಟ್ಟಿಯಿಂದ ಹೊರಹೋಗುತ್ತಾರೆ. ಎಲ್ಲರಿಗೂ ಸಮಾನ ಅವಕಾಶ.</li>
+            <li>ಮಾರಾಟವಾಗದ ಆಟಗಾರರು 2ನೇ ಸುತ್ತಿನಲ್ಲಿ ಪಟ್ಟಿಯ ಕ್ರಮದಲ್ಲಿ ಮತ್ತೆ ಮೂಲ ಬೆಲೆ 1 ರಿಂದ ಬರುತ್ತಾರೆ.</li>
+          </ol>
+          </details>
+        </section>
+
       </div>
+      {live && barPlayer && !stageSeen && !full && (
+        <button className="au-livebar" onClick={() => stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+          <span className="au-mini">{photoOf(barPlayer) && <img src={photoOf(barPlayer)} alt="" />}</span>
+          <span className="au-lb-name"><small>ಈಗ ಹರಾಜಿನಲ್ಲಿ</small><b>{barPlayer.full_name}</b></span>
+          <span className="au-lb-bid"><b>{holder ? state.current_bid : "—"}</b><small>{holder ? holder.team_name : "ಬಿಡ್ ಇಲ್ಲ"}</small></span>
+        </button>
+      )}
       {full && (live || onBreak) && (
         <div className="au-full" ref={fsRef}>
           <div className="au-full-top">
