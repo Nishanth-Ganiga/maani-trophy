@@ -42,7 +42,7 @@ function PlayerCard({ p, children, shuffling, landed }) {
 export default function Auction() {
   const { state, players, teams, error, loaded } = useAuction();
   const now = useNow();
-  const listsOpen = now >= PLAYERS_VISIBLE.getTime();
+  const listsOpen = now >= PLAYERS_VISIBLE.getTime() || (!!state && state.status !== "not_started"); // opens at 7 AM on 3 Jan, or as soon as the auction is started
   const teamById = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t])), [teams]);
   const current = state?.current_player_id ? players.find((p) => p.id === state.current_player_id) : null;
   const holder = state?.current_team_id ? teamById[state.current_team_id] : null;

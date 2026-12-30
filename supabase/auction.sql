@@ -53,12 +53,14 @@ create or replace function public.auction_is_admin() returns boolean
   as $$ select exists (select 1 from public.admins where user_id = auth.uid()) $$;
 
 -- 3. Public views (NO phone numbers, NO jersey details) -----------------------
--- The players list becomes public only from 3 Jan 2027, 7:00 AM IST (admins can always see it)
+-- The players list becomes public from 3 Jan 2027, 7:00 AM IST, or as soon as the admin starts the auction (admins always see it)
 create or replace view public.auction_players as
   select id, row_number() over (order by created_at) as no, full_name, photo_url, role,
          auction_status, sold_team_id, sold_price, decided_at, decided_round, thumb_url
   from public.players
-  where now() >= timestamptz '2027-01-03 07:00:00+05:30' or public.auction_is_admin();
+  where now() >= timestamptz '2027-01-03 07:00:00+05:30'
+     or (select status from public.auction_state where id = 1) <> 'not_started'   -- once the auction is started, everyone sees it
+     or public.auction_is_admin();
 create or replace view public.auction_teams as
   select id, slot, team_name, logo_url, icon_player, icon_photo_url
   from public.teams where slot is not null;
