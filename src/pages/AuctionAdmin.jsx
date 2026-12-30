@@ -89,6 +89,26 @@ export default function AuctionAdmin() {
     a.download = "auction-results.csv"; a.click();
   };
 
+  // full copy of everything (players incl. mobile numbers, teams, auction state and the activity log) to keep safe
+  const backup = async () => {
+    setBusy(true);
+    const [p, t, a, l] = await Promise.all([
+      supabase.from("players").select("*").order("created_at"),
+      supabase.from("teams").select("*").order("slot"),
+      supabase.from("auction_state").select("*"),
+      supabase.from("auction_log").select("*").order("id"),
+    ]);
+    setBusy(false);
+    const err = p.error || t.error || a.error || l.error;
+    if (err) return window.alert("Backup failed: " + err.message);
+    const data = { saved_at: new Date().toISOString(), players: p.data, teams: t.data, auction_state: a.data, activity_log: l.data };
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    link.download = "maani-auction-backup-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".json";
+    link.click();
+    setMsg({ ok: true, text: `Backup saved: ${p.data.length} players, ${t.data.length} teams, ${l.data.length} log entries.` });
+  };
+
   const reset = () => {
     if (window.prompt("This erases ALL auction results and sets every player back to waiting. Type RESET to continue.") !== "RESET") return;
     call("auction_reset", {}, "Auction was reset.");
@@ -142,6 +162,7 @@ export default function AuctionAdmin() {
         {st === "live" && !current && roundOver && state.round === 2 && <button className="btn small" disabled={busy} onClick={() => call("auction_set_status", { new_status: "ended" }, "Auction ended.")}>🏁 End auction</button>}
         <button className="btn small ghost" disabled={busy} onClick={() => call("auction_undo_last", {}, "Last decision undone - the player is current again.")}>↶ Undo last Sold/Unsold</button>
         <button className="btn small ghost" onClick={results}>Download results CSV</button>
+        <button className="btn small ghost" disabled={busy} onClick={backup}>💾 Full backup (JSON)</button>
       </div>
       <div className="aa-bar">
         <input className="aa-text" value={announce} onChange={(e) => setAnnounce(e.target.value)} placeholder="Announcement for everyone (e.g. Lunch at 1:30 PM)" />

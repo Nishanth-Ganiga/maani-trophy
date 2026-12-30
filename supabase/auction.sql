@@ -297,6 +297,61 @@ begin
   update auction_state set updated_at = now() where id = 1;
 end $$;
 
+-- 5. Safety net -------------------------------------------------------
+-- (a) Permanent activity log: every sale / unsold / correction is written here automatically.
+create table if not exists public.auction_log (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  player_id uuid, player_name text,
+  old_status text, new_status text,
+  team_id uuid, team_name text, price int, round smallint
+);
+alter table public.auction_log enable row level security;
+drop policy if exists "admin reads auction log" on public.auction_log;
+create policy "admin reads auction log" on public.auction_log for select to authenticated using (public.auction_is_admin());
+grant select on public.auction_log to authenticated;
+
+create or replace function public.auction_log_change() returns trigger
+  language plpgsql security definer set search_path = public as $$
+begin
+  if old.auction_status is distinct from new.auction_status
+     or old.sold_team_id is distinct from new.sold_team_id
+     or old.sold_price is distinct from new.sold_price then
+    insert into auction_log (player_id, player_name, old_status, new_status, team_id, team_name, price, round)
+    values (new.id, new.full_name, old.auction_status, new.auction_status, new.sold_team_id,
+            (select team_name from teams where id = new.sold_team_id), new.sold_price, new.decided_round);
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_auction_log on public.players;
+create trigger trg_auction_log after update on public.players for each row execute function public.auction_log_change();
+
+-- (b) Protection against accidents: a sold / current player or a team that has bought players cannot be deleted by mistake.
+create or replace function public.auction_guard_player_delete() returns trigger
+  language plpgsql security definer set search_path = public as $$
+begin
+  if old.auction_status = 'sold' then
+    raise exception 'This player is already sold in the auction. Use "Return to draw" first if you really want to delete.';
+  end if;
+  if exists (select 1 from auction_state where current_player_id = old.id) then
+    raise exception 'This player is being auctioned right now.';
+  end if;
+  return old;
+end $$;
+drop trigger if exists trg_guard_player_delete on public.players;
+create trigger trg_guard_player_delete before delete on public.players for each row execute function public.auction_guard_player_delete();
+
+create or replace function public.auction_guard_team_delete() returns trigger
+  language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from players where sold_team_id = old.id and auction_status = 'sold') then
+    raise exception 'This team has players bought in the auction, so it cannot be removed.';
+  end if;
+  return old;
+end $$;
+drop trigger if exists trg_guard_team_delete on public.teams;
+create trigger trg_guard_team_delete before delete on public.teams for each row execute function public.auction_guard_team_delete();
+
 do $$
 declare f text;
 begin
