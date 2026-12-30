@@ -220,7 +220,7 @@ export default function Auction() {
         <NotConfigured />
         {!loaded && <div className="au-skel" aria-hidden="true"><i /><i /><i /></div>}
         {supabaseReady && error && (
-          <div className="msg err">ಹರಾಜಿನ ಮಾಹಿತಿ ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</div>
+          <div className="msg err">ಹರಾಜಿನ ಮಾಹಿತಿ ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.<br /><small style={{ opacity: .7 }}>{error}</small></div>
         )}
 
         <div className="au-rules">

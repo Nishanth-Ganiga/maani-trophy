@@ -292,3 +292,7 @@ begin
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
 end $$;
+
+-- The public views call this function, and Postgres checks function permission as the person reading the view,
+-- so visitors (anon) must be allowed to run it. It only answers true/false for the logged-in user (always false for visitors).
+grant execute on function public.auction_is_admin() to anon, authenticated;

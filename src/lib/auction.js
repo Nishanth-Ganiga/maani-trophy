@@ -33,7 +33,9 @@ export function useAuction() {
     ]);
     busy.current = false;
     if (s.error || p.error || t.error) {
-      setError((s.error || p.error || t.error).message);
+      const e = s.error || p.error || t.error;
+      console.error("auction load failed", e);
+      setError(e.message);
     } else {
       setError("");
       setState(s.data); setPlayers(p.data); setTeams(t.data);
