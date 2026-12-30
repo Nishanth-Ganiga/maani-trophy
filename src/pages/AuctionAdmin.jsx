@@ -427,8 +427,16 @@ function PhotoTools({ players, reload }) {
     let done = 0, fail = 0, err = "";
     for (const p of missing) {
       try {
-        const blob = await (await fetch(p.photo_url)).blob();
-        const small = await makeThumb(new File([blob], "p", { type: blob.type }));
+        let small;
+        const res = await fetch(p.photo_url);
+        if (!res.ok) throw new Error("download failed (" + res.status + ")");
+        const blob = await res.blob();
+        try { small = await makeThumb(blob); }
+        catch (e1) {
+          // second try: let the browser load the picture directly from its address
+          try { small = await makeThumb(p.photo_url); }
+          catch { throw new Error(`${e1.message} [file type: ${blob.type || "unknown"}, ${blob.size} bytes]`); }
+        }
         const key = `thumb-${p.id}.jpg`;
         const up = await supabase.storage.from(PHOTO_BUCKET).upload(key, small, { contentType: "image/jpeg", cacheControl: CACHE_1Y, upsert: true });
         if (up.error) throw up.error;
