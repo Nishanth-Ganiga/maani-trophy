@@ -51,6 +51,7 @@ export default function AuctionAdmin() {
       else if (k === "s") a.sold?.();
       else if (k === "u") a.unsold?.();
       else if (k === "c") a.clear?.();
+      else if (k === "b" || k === "z") a.undoBid?.();
     };
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); clearTimeout(timer); };
@@ -102,6 +103,7 @@ export default function AuctionAdmin() {
     sold: () => { if (current && holder && !busy) call("auction_sold", {}, "Sold!"); },
     unsold: () => { if (current && !holder && !busy) call("auction_unsold", {}, "Marked unsold."); },
     clear: () => { if (current && holder && !busy) call("auction_clear_bid", {}); },
+    undoBid: () => { if (current && holder && !busy) call("auction_undo_bid", {}, "Last bid undone."); },
     bidSlot: (n) => {
       const t = teams.find((x) => x.slot === n);
       if (!current || st !== "live" || !t || busy) return;
@@ -147,7 +149,7 @@ export default function AuctionAdmin() {
         <button className="btn small ghost" disabled={busy || !state.note} onClick={() => call("auction_set_note", { msg: "" }, "Message cleared.")}>Clear message</button>
         {state.note && <span className="sub" style={{ margin: 0 }}>Showing: “{state.note}”</span>}
       </div>
-      <p className="aa-keys">⌨️ Keys: <b>D</b> draw · <b>S</b> sold · <b>U</b> unsold · <b>C</b> clear bids · team number = bid for that team (type <b>12</b> for team 12; <b>1</b> waits a moment){typed && <b className="aa-typed"> — typing team {typed}…</b>}</p>
+      <p className="aa-keys">⌨️ Keys: <b>D</b> draw · <b>S</b> sold · <b>U</b> unsold · <b>B</b> undo last bid · <b>C</b> clear all bids · team number = bid for that team (type <b>12</b> for team 12; <b>1</b> waits a moment){typed && <b className="aa-typed"> — typing team {typed}…</b>}</p>
 
       {(st === "live" || st === "break") && (
         <div className="aa-main">
@@ -162,7 +164,8 @@ export default function AuctionAdmin() {
                   <div className="aa-actions">
                     <button className="btn small" disabled={busy || !holder} onClick={() => call("auction_sold", {}, "Sold!")}>✅ SOLD to {holder?.team_name || "…"} for {holder ? state.current_bid : "…"}</button>
                     <button className="btn small danger" disabled={busy || !!holder} onClick={() => call("auction_unsold", {}, "Marked unsold.")}>❌ Unsold</button>
-                    <button className="btn small ghost" disabled={busy || !holder} onClick={() => call("auction_clear_bid", {})}>Clear bids</button>
+                    <button className="btn small ghost" disabled={busy || !holder} onClick={() => call("auction_undo_bid", {}, "Last bid undone.")}>↶ Undo bid</button>
+                    <button className="btn small ghost" disabled={busy || !holder} onClick={() => call("auction_clear_bid", {})}>Clear all bids</button>
                   </div>
                 </div>
               </>

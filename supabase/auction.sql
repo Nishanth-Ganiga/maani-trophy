@@ -35,6 +35,8 @@ create table if not exists public.auction_state (
 insert into public.auction_state (id) values (1) on conflict do nothing;
 -- break state + a message shown to everyone
 alter table public.auction_state add column if not exists note text;
+-- every bid of the current player (so the admin can undo bids one by one)
+alter table public.auction_state add column if not exists bid_history jsonb not null default '[]'::jsonb;
 alter table public.auction_state drop constraint if exists auction_state_status_check;
 alter table public.auction_state add constraint auction_state_status_check
   check (status in ('not_started','live','break','ended'));
@@ -95,7 +97,7 @@ begin
     raise exception 'The new bid must be higher than the current bid (%)', s.current_bid;
   end if;
   perform auction_check_team(team, price, null);
-  update auction_state set current_bid = price, current_team_id = team, updated_at = now() where id = 1;
+  update auction_state set bid_history = bid_history || jsonb_build_array(jsonb_build_object('team', s.current_team_id, 'bid', s.current_bid)), current_bid = price, current_team_id = team, updated_at = now() where id = 1;
 end $$;
 
 create or replace function public.auction_start_round2() returns void
@@ -124,7 +126,7 @@ begin
     select id into pid from players where auction_status = 'unsold' order by created_at limit 1;
   end if;
   if pid is null then raise exception 'No players left in this round'; end if;
-  update auction_state set current_player_id = pid, current_bid = 1, current_team_id = null,
+  update auction_state set current_player_id = pid, current_bid = 1, current_team_id = null, bid_history = '[]'::jsonb,
          draw_no = draw_no + 1, updated_at = now() where id = 1;
 end $$;
 
@@ -144,14 +146,29 @@ begin
   if 100 - spent - newbid < (8 - cnt - 1) then
     raise exception 'This team cannot go that high: it must keep 1 point for each player it still needs';
   end if;
-  update auction_state set current_bid = newbid, current_team_id = team, updated_at = now() where id = 1;
+  update auction_state set bid_history = bid_history || jsonb_build_array(jsonb_build_object('team', s.current_team_id, 'bid', s.current_bid)), current_bid = newbid, current_team_id = team, updated_at = now() where id = 1;
 end $$;
 
 create or replace function public.auction_clear_bid() returns void
   language plpgsql security definer set search_path = public as $$
 begin
   if not auction_is_admin() then raise exception 'Not allowed'; end if;
-  update auction_state set current_bid = 1, current_team_id = null, updated_at = now() where id = 1;
+  update auction_state set current_bid = 1, current_team_id = null, bid_history = '[]'::jsonb, updated_at = now() where id = 1;
+end $$;
+
+-- Undo the last bid: go back to the bid (and team) before it
+create or replace function public.auction_undo_bid() returns void
+  language plpgsql security definer set search_path = public as $$
+declare s auction_state; n int; prev jsonb;
+begin
+  if not auction_is_admin() then raise exception 'Not allowed'; end if;
+  select * into s from auction_state where id = 1 for update;
+  n := jsonb_array_length(s.bid_history);
+  if s.current_player_id is null or n = 0 then raise exception 'There is no bid to undo'; end if;
+  prev := s.bid_history -> (n - 1);
+  update auction_state set current_team_id = nullif(prev ->> 'team', '')::uuid,
+         current_bid = coalesce((prev ->> 'bid')::int, 1),
+         bid_history = s.bid_history - (n - 1), updated_at = now() where id = 1;
 end $$;
 
 create or replace function public.auction_sold() returns void
@@ -163,7 +180,7 @@ begin
   if s.current_player_id is null or s.current_team_id is null then raise exception 'There is no winning bid yet'; end if;
   update players set auction_status = 'sold', sold_team_id = s.current_team_id, sold_price = s.current_bid,
          decided_at = now(), decided_round = s.round where id = s.current_player_id;
-  update auction_state set current_player_id = null, current_bid = 1, current_team_id = null, updated_at = now() where id = 1;
+  update auction_state set current_player_id = null, current_bid = 1, current_team_id = null, bid_history = '[]'::jsonb, updated_at = now() where id = 1;
 end $$;
 
 create or replace function public.auction_unsold() returns void
@@ -176,7 +193,7 @@ begin
   if s.current_team_id is not null then raise exception 'A team has bid - clear the bid first or mark as Sold'; end if;
   update players set auction_status = case when s.round = 1 then 'unsold' else 'unsold_final' end,
          decided_at = now(), decided_round = s.round where id = s.current_player_id;
-  update auction_state set current_player_id = null, current_bid = 1, current_team_id = null, updated_at = now() where id = 1;
+  update auction_state set current_player_id = null, current_bid = 1, current_team_id = null, bid_history = '[]'::jsonb, updated_at = now() where id = 1;
 end $$;
 
 -- Undo the last Sold / Unsold: the player comes back as the current player (no new random draw)
@@ -192,7 +209,7 @@ begin
   if p.decided_round <> s.round then raise exception 'Undo works only inside the same round'; end if;
   update players set auction_status = case when p.decided_round = 1 then 'pending' else 'unsold' end,
          sold_team_id = null, sold_price = null, decided_at = null, decided_round = null where id = p.id;
-  update auction_state set current_player_id = p.id, current_bid = 1, current_team_id = null,
+  update auction_state set current_player_id = p.id, current_bid = 1, current_team_id = null, bid_history = '[]'::jsonb,
          status = 'live', updated_at = now() where id = 1;
 end $$;
 
@@ -222,7 +239,7 @@ begin
          sold_team_id = null, sold_price = null, decided_at = null, decided_round = null
     where id is not null;  -- Supabase refuses an UPDATE without WHERE
   update auction_state set status = 'not_started', round = 1, current_player_id = null, current_bid = 1,
-         current_team_id = null, draw_no = 0, note = null, updated_at = now() where id = 1;
+         current_team_id = null, bid_history = '[]'::jsonb, draw_no = 0, note = null, updated_at = now() where id = 1;
 end $$;
 
 -- Shared checks: 100 points, at most 8 players, and 1 point kept for every player still to buy
@@ -287,7 +304,7 @@ begin
     'auction_set_status(text)','auction_start_round2()','auction_draw()','auction_bid(uuid)',
     'auction_clear_bid()','auction_sold()','auction_unsold()','auction_undo_last()',
     'auction_set_absent(uuid,boolean)','auction_reset()','auction_is_admin()',
-    'auction_set_note(text)','auction_set_bid(uuid,int)','auction_edit_sale(uuid,uuid,int)','auction_return_to_pool(uuid)','auction_assign(uuid,uuid,int)'] loop
+    'auction_set_note(text)','auction_undo_bid()','auction_set_bid(uuid,int)','auction_edit_sale(uuid,uuid,int)','auction_return_to_pool(uuid)','auction_assign(uuid,uuid,int)'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
